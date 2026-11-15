@@ -14,7 +14,7 @@ log = logging.getLogger(__name__)
 BASE = ADDON_SLUG
 AVAIL = f"{BASE}/availability"
 DISC = "homeassistant"
-COMMANDS = ("pause", "rollback", "run_report_now")
+COMMANDS = ("pause", "resume", "rollback", "run_report_now")
 DEVICE = {"identifiers": [ADDON_SLUG], "name": "Kopanos HP Optimizer", "manufacturer": "Kopanos Home",
           "model": "HP Optimizer add-on", "sw_version": VERSION}
 
@@ -32,10 +32,11 @@ ENTITIES: Dict[str, tuple] = {
     "last_report": ("sensor", "HP Opt Last Report", {"icon": "mdi:file-document"}),
     "online": ("binary_sensor", "HP Opt Online", {"device_class": "connectivity"}),
     "pause": ("button", "HP Opt Pause", {"icon": "mdi:pause"}),
+    "resume": ("button", "HP Opt Resume", {"icon": "mdi:play"}),
     "rollback": ("button", "HP Opt Rollback", {"icon": "mdi:undo"}),
     "run_report_now": ("button", "HP Opt Run Report Now", {"icon": "mdi:file-chart"}),
 }
-assert len(ENTITIES) == 14
+assert len(ENTITIES) == 15
 
 
 def discovery_payloads() -> Dict[str, Dict[str, Any]]:

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.3
+- Added `button.hp_opt_resume` MQTT discovery entity and wired `resume` command with idempotency guard.
+- Added `TUNED_INCUMBENT_DEFAULTS` with `PUMP_DUTY = 112.0` (preserving factory-safe `SAFE_DEFAULTS` 150.0 on rollback).
+- Implemented `replan_active_cycle()` on resume: replans current open cycle without re-closing or re-evaluating closed cycles.
+- Added pause guard in Phase I: prevents advancing campaign phase on a paused cycle.
+- Preserves Phase I tuned `hp_ramp_multiplier` into Phase II tuner state.
+
 ## 0.2.2
 - Remote TTS default updated to `tts.google_ai_tts` with voice `laomedeia`.
 - Auto-normalization for `llm_brain_url`: endpoints ending with `/v1` or `/v1/` automatically append `/chat/completions`.

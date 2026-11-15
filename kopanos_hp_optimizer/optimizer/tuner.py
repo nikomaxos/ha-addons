@@ -22,7 +22,8 @@ from __future__ import annotations
 from statistics import mean
 from typing import Any, Dict, List, Optional, Tuple
 
-from .const import MAX_HZ, PUMP_DUTY, QUIET3, RAMP_MULT, SAFE_DEFAULTS, STEP_INTERVAL, TUNABLE_PARAMS, ZONES
+from .const import (MAX_HZ, PUMP_DUTY, QUIET3, RAMP_MULT, SAFE_DEFAULTS, STEP_INTERVAL,
+                    TUNABLE_PARAMS, TUNED_INCUMBENT_DEFAULTS, ZONES)
 
 LADDERS: Dict[str, Tuple[float, ...]] = {
     RAMP_MULT: (1.0, 1.5, 2.0, 2.5, 3.0),
@@ -91,13 +92,24 @@ def _neighbor(param: str, value: float, direction: int) -> Optional[float]:
     return None
 
 
-def new_zone_state() -> Dict[str, Any]:
-    return {"incumbent": dict(SAFE_DEFAULTS), "param_idx": 0, "trial": None,
+def new_zone_state(seed: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
+    incumbent = dict(TUNED_INCUMBENT_DEFAULTS)
+    if seed:
+        for k, v in seed.items():
+            if k in LADDERS:
+                try:
+                    vf = float(v)
+                    match = next((x for x in LADDERS[k] if abs(x - vf) < 1e-4), None)
+                    if match is not None:
+                        incumbent[k] = match
+                except (ValueError, TypeError):
+                    pass
+    return {"incumbent": incumbent, "param_idx": 0, "trial": None,
             "tried_down": False, "accepted_in_dir": False, "baseline_days": [], "log": []}
 
 
-def new_state() -> Dict[str, Any]:
-    return {"zones": {z: new_zone_state() for z in ZONES}}
+def new_state(seed: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
+    return {"zones": {z: new_zone_state(seed=seed) for z in ZONES}}
 
 
 def _trial_set(zs: Dict[str, Any]) -> Dict[str, float]:

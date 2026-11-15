@@ -12,7 +12,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from . import tuner as T
 from .const import (AB_TODAY, ALLOWLIST, AUTOTUNE_ENABLED, E, HEARTBEAT, MAX_HZ, PUMP_DUTY, RAMP_MULT,
                     THERMAL_BATTERY_STATUS, TUNABLE_PARAMS, TZ, ULH_ENABLED, ULH_PHASE,
-                    WATCHDOG_AUTOMATION, WATCHDOG_REASON, zone_for)
+                    WATCHDOG_AUTOMATION, WATCHDOG_REASON, ZONES, zone_for)
 from .experiment import day_exclusions, fit_effect, valid_pair_days, weekly_off_weekday
 from .ha_client import WriteRejected
 from .kpi import compute_kpis, needed_entities, to_float
@@ -133,15 +133,31 @@ class Optimizer:
     # -- state -------------------------------------------------------------------
     @property
     def mode(self) -> str:
+        if self.opts.mode == "campaign" and self.store.get("campaign_completed"):
+            return self.store.get("ab_mode") or ("autotune" if self._read(AUTOTUNE_ENABLED) is True else "ab_test")
         return self.opts.mode
 
     @property
     def paused(self) -> bool:
         return bool(self.store.get("paused", False))
 
-    def tuner_state(self) -> Dict[str, Any]:
+    def is_paused(self) -> bool:
+        return self.paused
+
+    def tuner_state(self, seed: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
         st = self.store.get("tuner_state")
-        return st if st else T.new_state()
+        if seed is None:
+            live_ramp = self._read(RAMP_MULT)
+            if live_ramp is not None and live_ramp in T.LADDERS[RAMP_MULT]:
+                seed = {RAMP_MULT: float(live_ramp)}
+        if not st:
+            st = T.new_state(seed=seed)
+        else:
+            zones = st.setdefault("zones", {})
+            for z in ZONES:
+                if z not in zones:
+                    zones[z] = T.new_zone_state(seed=seed)
+        return st
 
     def _pub(self, key: str, state: Any, attrs: Optional[dict] = None) -> None:
         if self.mqtt:
@@ -238,10 +254,36 @@ class Optimizer:
 
     def resume(self) -> None:
         with self.lock:
+            now = self.now()
+            end = last_cycle_end(now, self.opts.report_hour)
+            active_plan_date = (end + timedelta(days=1)).date().isoformat()
+            existing_plan = self.store.plan(active_plan_date)
+
+            if not self.paused and existing_plan is not None and existing_plan.get("assignment") != "PAUSED":
+                self.publish_status()
+                return
+
             self.store.put("paused", False)
             self.store.put("pause_reason", "")
             self._event("resume", "resumed by user")
-        self.notifier.notify("pause", "▶️ HP Optimizer συνεχίζει", "Η βελτιστοποίηση συνεχίζει από τον επόμενο κύκλο.")
+            self.replan_active_cycle()
+            self.publish_status()
+
+        self.notifier.notify("pause", "▶️ HP Optimizer συνεχίζει", "Η βελτιστοποίηση συνεχίζει.")
+
+    def replan_active_cycle(self) -> Tuple[str, str]:
+        """Replan helpers for the current active/open cycle after resume.
+
+        Determines the current open cycle's plan_date using the exact boundary
+        math: end = last_cycle_end(now, report_hour), active_plan_date = end + 1d.
+        Does NOT re-close or modify cycles table, and does NOT call T.record_day.
+        """
+        now = self.now()
+        end = last_cycle_end(now, self.opts.report_hour)
+        cdate = end.date().isoformat()
+        closed = next((c for c in self.store.cycles(5) if c["cycle_date"] == cdate), None)
+        kpi = closed.get("kpi") if closed else {}
+        return self._plan_next(end, kpi)
 
     def rollback(self) -> Dict[str, Any]:
         with self.lock:
@@ -465,6 +507,26 @@ class Optimizer:
         p = ", ".join(f"{k.split('.', 1)[1]}={v}" for k, v in params.items())
         return (f"Autotune ζώνη {zone} ({arm}): {p}" + ("" if all(oks) else " (κάποια εγγραφή απέτυχε)")), f"ζώνη {zone}, {arm}"
 
+    def _reapply_campaign_phase(self, phase: str, key: str) -> Tuple[str, str]:
+        if phase not in ("fixes", "quiet", "ramp", "tuned"):
+            phase = "fixes"
+        cur_duty = self._read(PUMP_DUTY)
+        duty_applied = 112.0 if (cur_duty is None or cur_duty >= 149.0) else cur_duty
+        self.apply(ULH_PHASE, phase, f"campaign resume {phase}")
+        self.apply(ULH_ENABLED, True, f"campaign resume {phase}")
+        self.apply(AB_TODAY, "ON", f"campaign resume {phase}")
+        applied: Dict[str, Any] = {ULH_ENABLED: True, AB_TODAY: "ON", ULH_PHASE: phase}
+        if phase in ("quiet", "ramp", "tuned"):
+            if cur_duty is None or cur_duty >= 149.0:
+                self.apply(PUMP_DUTY, 112.0, f"campaign resume {phase} pump duty eco")
+            applied[PUMP_DUTY] = duty_applied
+        if phase == "tuned":
+            cur_mult = self._read(RAMP_MULT) or 2.0
+            applied[RAMP_MULT] = cur_mult
+        self.store.put("campaign_phase", phase)
+        self.store.save_plan(key, "ON", None, f"campaign_{phase}", None, applied)
+        return f"Campaign: Επαναφορά/Συνέχιση Φάσης I ({phase}) μετά από παύση", f"φάση {phase}"
+
     def _plan_campaign(self, cycle_start: datetime, kpi: Dict[str, Any], key: str, nd: date) -> Tuple[str, str]:
         # If Phase I is already marked completed, continue Phase II
         if self.store.get("campaign_completed"):
@@ -483,6 +545,15 @@ class Optimizer:
                            or "fixes")
         if evaluated_phase not in ("fixes", "quiet", "ramp", "tuned"):
             evaluated_phase = "fixes"
+
+        closed_cycle_row = next((c for c in self.store.cycles(5) if c["cycle_date"] == cdate), None)
+        prev_paused = (
+            (prev_plan and prev_plan.get("assignment") == "PAUSED")
+            or (closed_cycle_row and closed_cycle_row.get("assignment") == "PAUSED")
+        )
+        if prev_paused:
+            current_phase = self.store.get("campaign_phase") or evaluated_phase
+            return self._reapply_campaign_phase(current_phase, key)
 
         watchdog_trip = self._detect_watchdog_trip(prev_plan)
         is_safe, reasons = self._is_cycle_safe(kpi, watchdog_trip)
@@ -583,6 +654,14 @@ class Optimizer:
         self.store.put("campaign_completed", True)
         self.store.put("campaign_completed_date", cdate)
         self._event("campaign", f"Campaign Phase I completed on {cdate}. Transitioning to Phase II.")
+        live_ramp = self._read(RAMP_MULT)
+        seed = {RAMP_MULT: float(live_ramp)} if (live_ramp is not None and live_ramp in T.LADDERS[RAMP_MULT]) else None
+        st = self.tuner_state(seed=seed)
+        if seed and RAMP_MULT in seed:
+            for zs in st.get("zones", {}).values():
+                if zs.get("param_idx", 0) == 0 and zs.get("trial") is None:
+                    zs.setdefault("incumbent", {})[RAMP_MULT] = seed[RAMP_MULT]
+            self.store.put("tuner_state", st)
         if self._read(AUTOTUNE_ENABLED) is True:
             act, nxt = self._plan_autotune(cycle_start, kpi, key, nd)
             return f"🎉 Ολοκλήρωση Phase I (tuned OK) → Αυτόματη μετάβαση σε Phase II (Autotune) · {act}", f"Phase II: {nxt}"

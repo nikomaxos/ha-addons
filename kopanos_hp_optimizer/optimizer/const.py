@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Europe/Athens")
 ADDON_SLUG = "kopanos_hp_optimizer"
-VERSION = "0.2.2"
+VERSION = "0.2.3"
 DB_PATH = "/data/optimizer.db"
 OPTIONS_PATH = "/data/options.json"
 INGRESS_PORT = 8010
@@ -69,6 +69,7 @@ assert len(ALLOWLIST) == 10, "contract defines 10 writable helpers"
 
 TUNABLE_PARAMS = (RAMP_MULT, MAX_HZ, STEP_INTERVAL, QUIET3, PUMP_DUTY)
 SAFE_DEFAULTS = MappingProxyType({MAX_HZ: 22.0, RAMP_MULT: 2.0, STEP_INTERVAL: 30.0, QUIET3: 6.0, PUMP_DUTY: 150.0})
+TUNED_INCUMBENT_DEFAULTS = MappingProxyType({MAX_HZ: 22.0, RAMP_MULT: 2.0, STEP_INTERVAL: 30.0, QUIET3: 6.0, PUMP_DUTY: 112.0})
 
 MODES = ("observe", "campaign", "ab_test", "autotune")
 

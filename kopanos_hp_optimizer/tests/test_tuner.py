@@ -3,7 +3,8 @@ import copy
 import pytest
 
 from optimizer import tuner as T
-from optimizer.const import MAX_HZ, PUMP_DUTY, QUIET3, RAMP_MULT, SAFE_DEFAULTS, STEP_INTERVAL, zone_for
+from optimizer.const import (MAX_HZ, PUMP_DUTY, QUIET3, RAMP_MULT, SAFE_DEFAULTS, STEP_INTERVAL,
+                             TUNED_INCUMBENT_DEFAULTS, zone_for)
 
 GOOD = {"comfort_within_03_pct": 95.0, "max_starts_per_hour_room": 2, "eeprom_max_daily": 8,
         "error_h62_h75": False, "defrosts_tout_gt7": 0}
@@ -62,7 +63,7 @@ def test_non_inferiority_rejects_despite_gain():
         if dec:
             break
     assert dec and not dec["accepted"] and dec["reason"] == "non_inferiority:comfort"
-    assert st["zones"]["3–7"]["incumbent"] == dict(SAFE_DEFAULTS)
+    assert st["zones"]["3–7"]["incumbent"] == dict(TUNED_INCUMBENT_DEFAULTS)
 
 
 def test_day_records_store_metrics():
@@ -89,11 +90,11 @@ def test_one_param_at_a_time_and_alternation():
     st = T.new_state()
     p, arm = T.plan_day(st, "7–12")
     assert arm == "trial"
-    diff = {k for k in p if p[k] != SAFE_DEFAULTS[k]}
+    diff = {k for k in p if p[k] != TUNED_INCUMBENT_DEFAULTS[k]}
     assert diff == {RAMP_MULT} and p[RAMP_MULT] == 2.5
     T.record_day(st, "7–12", arm, p, day(2.0), True, "d0")
     p2, arm2 = T.plan_day(st, "7–12")
-    assert arm2 == "control" and p2 == dict(SAFE_DEFAULTS)
+    assert arm2 == "control" and p2 == dict(TUNED_INCUMBENT_DEFAULTS)
     # other zones untouched
     assert st["zones"]["<3"]["trial"] is None
 
@@ -124,7 +125,7 @@ def test_unsafe_day_immediate_rollback():
     p, arm = T.plan_day(st, "<3")
     dec = T.record_day(st, "<3", arm, p, day(1.0, defrosts_tout_gt7=1), True, "d0")
     assert dec and not dec["accepted"] and dec["reason"].startswith("rollback_unsafe")
-    assert st["zones"]["<3"]["incumbent"] == dict(SAFE_DEFAULTS)
+    assert st["zones"]["<3"]["incumbent"] == dict(TUNED_INCUMBENT_DEFAULTS)
 
 
 def test_invalid_days_not_counted_and_stale_plans_ignored():
@@ -146,7 +147,7 @@ def test_full_ladder_terminates():
     else:
         raise AssertionError("tuner never finished")
     z = st["zones"]["7–12"]
-    assert z["param_idx"] == 5 and z["incumbent"] == dict(SAFE_DEFAULTS)
+    assert z["param_idx"] == 5 and z["incumbent"] == dict(TUNED_INCUMBENT_DEFAULTS)
     for k, v in z["incumbent"].items():
         assert v in T.LADDERS[k]
 
@@ -156,7 +157,7 @@ def test_manual_rollback_trials():
     T.plan_day(st, "7–12")
     out = T.rollback_trials(st, "d0")
     assert out and out[0]["reason"] == "manual_rollback"
-    assert st["zones"]["7–12"]["incumbent"] == dict(SAFE_DEFAULTS)
+    assert st["zones"]["7–12"]["incumbent"] == dict(TUNED_INCUMBENT_DEFAULTS)
 
 
 def test_ladders_within_contract_limits():

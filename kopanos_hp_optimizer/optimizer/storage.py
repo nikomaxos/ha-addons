@@ -107,6 +107,8 @@ class Store:
         d["applied"] = json.loads(d.pop("applied_json") or "null")
         return d
 
+    get_plan = plan
+
     # change log -------------------------------------------------------------------
     def log_change(self, entity: str, old: Any, new: Any, reason: str, mode: str, ok: bool, error: str = "") -> None:
         with self._lock:
