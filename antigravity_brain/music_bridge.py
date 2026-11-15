@@ -16,16 +16,22 @@ import requests
 logger = logging.getLogger("antigravity.music_bridge")
 
 # Configuration & Tokens
-SUPERVISOR_TOKEN = os.environ.get("SUPERVISOR_TOKEN", "")
-FALLBACK_HA_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiIwYjVmZWY3OTEzNWE0Yzg3OTk5MDNmN2VhMjc5MjkxMCIsImlhdCI6MTc5MDY2NzI5NSwiZXhwIjoyMTA2MDI3Mjk1fQ.xus4LJeXeJFrYJMwqheHzL5tW7tr5EexUwFgM8Es8hk"
+SUPERVISOR_TOKEN = os.environ.get("SUPERVISOR_TOKEN", "").strip()
+HA_TOKEN = os.environ.get("HA_TOKEN", "").strip()
 
 # If inside addon container with supervisor access
 if SUPERVISOR_TOKEN:
     BASE_API_URL = "http://supervisor/core/api"
     AUTH_HEADER = f"Bearer {SUPERVISOR_TOKEN}"
 else:
-    BASE_API_URL = "http://192.168.50.10:8123/api"
-    AUTH_HEADER = f"Bearer {FALLBACK_HA_TOKEN}"
+    BASE_API_URL = os.environ.get("HA_BASE_API_URL", "http://192.168.60.10:8123/api").rstrip("/")
+    if HA_TOKEN:
+        AUTH_HEADER = f"Bearer {HA_TOKEN}"
+    else:
+        AUTH_HEADER = ""
+        logger.warning(
+            "Neither SUPERVISOR_TOKEN nor HA_TOKEN is set; Home Assistant API calls will fail authentication."
+        )
 
 HEADERS = {
     "Authorization": AUTH_HEADER,
