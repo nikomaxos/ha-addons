@@ -172,6 +172,7 @@ class _BaseCLIAuthManager:
         self.worker_thread = None
         self.current_run_id = 0
         self.master_fd: Optional[int] = None
+        self._last_check_ts: float = 0.0
 
     def _bin(self) -> Optional[str]:
         return self.cli_manager.find_binary(self.cli_name)
@@ -217,7 +218,7 @@ class _BaseCLIAuthManager:
             "last_error": self.last_error,
         }
 
-    def check_status(self) -> bool:
+    def check_status(self, force: bool = False) -> bool:
         raise NotImplementedError
 
     def start_auth_flow(self, force: bool = False) -> Dict[str, Any]:
@@ -229,7 +230,8 @@ class _BaseCLIAuthManager:
             return {"status": "error", "auth_state": "error", "message": self.last_error}
 
         with self.lock:
-            if not force and self.check_status():
+            self._last_check_ts = 0.0
+            if not force and self.check_status(force=True):
                 return {"status": "already_authenticated", "auth_state": "authenticated", **self.get_status_dict()}
 
             if not force and self.auth_state == "pending" and self.proc and self.proc.poll() is None:
@@ -271,7 +273,8 @@ class _BaseCLIAuthManager:
                 self.proc.stdin.flush()
             for _ in range(10):
                 time.sleep(0.8)
-                if self.check_status():
+                self._last_check_ts = 0.0
+                if self.check_status(force=True):
                     self.auth_pending = False
                     self.auth_state = "authenticated"
                     self.last_error = ""
@@ -287,6 +290,7 @@ class _BaseCLIAuthManager:
     def logout(self) -> Dict[str, Any]:
         self.current_run_id += 1
         self._terminate_proc()
+        self._last_check_ts = 0.0
         self.is_authenticated = False
         self.auth_pending = False
         self.auth_state = "idle"
@@ -300,13 +304,16 @@ class CodexAuthManager(_BaseCLIAuthManager):
     cli_name = "codex"
     default_timeout_sec = 900
 
-    def check_status(self) -> bool:
+    def check_status(self, force: bool = False) -> bool:
         bin_path = self._bin()
         if not bin_path:
             self.is_authenticated = False
             if self.auth_state == "authenticated":
                 self.auth_state = "idle"
             return False
+        now = time.time()
+        if not force and not self.auth_pending and self._last_check_ts > 0 and (now - self._last_check_ts) < 20.0:
+            return self.is_authenticated
         try:
             res = subprocess.run(
                 [bin_path, "login", "status"],
@@ -315,6 +322,7 @@ class CodexAuthManager(_BaseCLIAuthManager):
                 timeout=8,
                 env=self.cli_manager.build_env(),
             )
+            self._last_check_ts = time.time()
             combined = ((res.stdout or "") + " " + (res.stderr or "")).lower()
             if "logged in" in combined and "not logged in" not in combined:
                 self.is_authenticated = True
@@ -421,7 +429,7 @@ class GoogleGeminiAuthManager(_BaseCLIAuthManager):
     cli_name = "gemini"
     default_timeout_sec = 300
 
-    def check_status(self) -> bool:
+    def check_status(self, force: bool = False) -> bool:
         bin_path = self._bin()
         if not bin_path:
             self.is_authenticated = False
@@ -551,7 +559,7 @@ class ClaudeAuthManager(_BaseCLIAuthManager):
     cli_name = "claude"
     default_timeout_sec = 300
 
-    def check_status(self) -> bool:
+    def check_status(self, force: bool = False) -> bool:
         bin_path = self._bin()
         if not bin_path:
             self.is_authenticated = False
@@ -567,7 +575,21 @@ class ClaudeAuthManager(_BaseCLIAuthManager):
             self.auth_pending = False
             self.auth_state = "authenticated"
             self.last_error = ""
+            self._last_check_ts = time.time()
             return True
+
+        cred_file = "/data/.claude/.credentials.json"
+        if os.path.isfile(cred_file) and os.path.getsize(cred_file) > 10:
+            self.is_authenticated = True
+            self.auth_pending = False
+            self.auth_state = "authenticated"
+            self.last_error = ""
+            self._last_check_ts = time.time()
+            return True
+
+        now = time.time()
+        if not force and not self.auth_pending and self._last_check_ts > 0 and (now - self._last_check_ts) < 20.0:
+            return self.is_authenticated
 
         try:
             res = subprocess.run(
@@ -577,6 +599,7 @@ class ClaudeAuthManager(_BaseCLIAuthManager):
                 timeout=8,
                 env=self.cli_manager.build_env(),
             )
+            self._last_check_ts = time.time()
             out = ((res.stdout or "") + " " + (res.stderr or "")).strip()
             low = out.lower()
             logged_in = False
@@ -598,14 +621,6 @@ class ClaudeAuthManager(_BaseCLIAuthManager):
                 return True
         except Exception as exc:
             self.last_error = str(exc)
-
-        cred_file = "/data/.claude/.credentials.json"
-        if os.path.isfile(cred_file) and os.path.getsize(cred_file) > 10:
-            self.is_authenticated = True
-            self.auth_pending = False
-            self.auth_state = "authenticated"
-            self.last_error = ""
-            return True
 
         self.is_authenticated = False
         if self.auth_state == "authenticated":
@@ -705,7 +720,8 @@ class ClaudeAuthManager(_BaseCLIAuthManager):
             save_token_entry("ANTHROPIC_API_KEY", clean)
         else:
             save_token_entry("CLAUDE_CODE_OAUTH_TOKEN", clean)
-        self.check_status()
+        self._last_check_ts = 0.0
+        self.check_status(force=True)
         return {"status": "success", "auth_state": "authenticated", "message": "Claude token saved"}
 
     def logout(self) -> Dict[str, Any]:

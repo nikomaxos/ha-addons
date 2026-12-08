@@ -225,7 +225,7 @@ def test_server_endpoints_budget_and_no_voice_or_secrets(monkeypatch, tmp_path):
 
     r_health = client.get("/health")
     assert r_health.status_code == 200
-    assert r_health.json()["version"] == "3.4.2"
+    assert r_health.json()["version"] == "3.4.3"
     assert r_health.json()["role"] == "cli_host_and_ai_gateway"
 
     r_status = client.get("/api/status")
@@ -401,3 +401,35 @@ def test_gemini_fallback_and_claude_token_validation(monkeypatch, tmp_path):
 
     valid_api = "sk-ant-api03-" + ("B" * 48)
     assert auth_manager._is_valid_claude_token(valid_api) is True
+
+
+def test_version_and_status_caching(monkeypatch, tmp_path):
+    import cli_manager
+
+    data_bin = tmp_path / "data_cli" / "bin"
+    data_bin.mkdir(parents=True)
+    monkeypatch.setattr(cli_manager, "DATA_CLI_DIR", str(tmp_path / "data_cli"))
+    monkeypatch.setitem(cli_manager.CLI_PACKAGES["codex"], "candidates", [str(data_bin / "codex")])
+    fake_codex = data_bin / "codex"
+    fake_codex.write_text("#!/bin/sh\nexit 0\n")
+    fake_codex.chmod(0o755)
+
+    calls = []
+
+    def count_run(cmd, **kwargs):
+        calls.append(cmd)
+        r = MagicMock()
+        r.returncode = 0
+        r.stdout = "codex-cli 0.174.0"
+        r.stderr = ""
+        return r
+
+    monkeypatch.setattr(cli_manager.subprocess, "run", count_run)
+    mgr = cli_manager.CLIManager()
+    v1 = mgr.get_version("codex")
+    v2 = mgr.get_version("codex")
+    assert v1["version"] == "0.174.0"
+    assert v2["version"] == "0.174.0"
+    assert len(calls) == 1
+    mgr.get_version("codex", force_refresh=True)
+    assert len(calls) == 2

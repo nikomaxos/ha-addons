@@ -1,4 +1,4 @@
-"""Antigravity Brain v3.4.2 — Pure Multi-CLI Host & Low-Token AI Gateway."""
+"""Antigravity Brain v3.4.3 — Pure Multi-CLI Host & Low-Token AI Gateway."""
 from __future__ import annotations
 
 import asyncio
@@ -31,7 +31,7 @@ from dashboard_html import get_dashboard_html
 from model_registry import ModelRegistry
 from tool_broker import install_cli_helpers, tool_broker
 
-APP_VERSION = "3.4.2"
+APP_VERSION = "3.4.3"
 OPTIONS_PATH = "/data/options.json"
 USAGE_PATH = "/data/usage_stats.json"
 
@@ -491,8 +491,7 @@ def health_check():
     }
 
 
-@app.get("/api/status")
-async def get_api_status():
+def _collect_status_snapshot() -> Dict[str, Any]:
     codex_mgr.check_status()
     gemini_mgr.check_status()
     claude_mgr.check_status()
@@ -509,6 +508,12 @@ async def get_api_status():
         "models_updated_at": model_reg.get_catalog().get("updated_at"),
         "recent_requests": list(recent_requests),
     }
+
+
+@app.get("/api/status")
+async def get_api_status():
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, _collect_status_snapshot)
 
 
 # --- CLI Versions & Upgrade ---
@@ -628,8 +633,9 @@ async def post_auth_check(cli_name: str):
     mgr = _CLI_AUTH_MANAGERS.get(cli_name.lower())
     if not mgr:
         return JSONResponse(status_code=404, content={"status": "error", "message": "Unknown CLI"})
-    mgr.check_status()
-    return mgr.get_status_dict()
+    loop = asyncio.get_running_loop()
+    await loop.run_in_executor(None, mgr.check_status, True)
+    return await loop.run_in_executor(None, mgr.get_status_dict)
 
 
 @app.post("/api/auth/{cli_name}/submit-code")

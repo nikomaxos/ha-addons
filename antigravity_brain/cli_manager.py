@@ -65,6 +65,7 @@ class CLIManager:
         self._last_upgrade: Dict[str, Any] = {}
         self._env_provider = env_provider
         self._gemini_oauth_fallback = False
+        self._version_cache: Dict[str, tuple[float, Dict[str, Any]]] = {}
 
     def build_env(self, extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
         env = os.environ.copy()
@@ -106,11 +107,16 @@ class CLIManager:
                     return resolved
         return None
 
-    def get_version(self, cli_name: str) -> Dict[str, Any]:
+    def get_version(self, cli_name: str, force_refresh: bool = False) -> Dict[str, Any]:
         spec = CLI_PACKAGES.get(cli_name, {})
+        now = time.time()
+        if not force_refresh and cli_name in self._version_cache:
+            cached_ts, cached_val = self._version_cache[cli_name]
+            if (now - cached_ts) < 300.0:
+                return dict(cached_val)
         bin_path = self.find_binary(cli_name)
         if not bin_path:
-            return {
+            res_dict = {
                 "name": cli_name,
                 "display_name": spec.get("display_name", cli_name),
                 "npm_package": spec.get("npm_package", ""),
@@ -120,6 +126,8 @@ class CLIManager:
                 "raw_version": "",
                 "source": None,
             }
+            self._version_cache[cli_name] = (time.time(), res_dict)
+            return dict(res_dict)
 
         source = "data" if bin_path.startswith(DATA_CLI_DIR) else ("image" if bin_path.startswith(OPT_CLI_DIR) else "system")
         raw_ver = ""
@@ -141,7 +149,7 @@ class CLIManager:
         except Exception as exc:
             raw_ver = f"error: {exc}"
 
-        return {
+        res_dict = {
             "name": cli_name,
             "display_name": spec.get("display_name", cli_name),
             "npm_package": spec.get("npm_package", ""),
@@ -151,9 +159,11 @@ class CLIManager:
             "raw_version": raw_ver[:160],
             "source": source,
         }
+        self._version_cache[cli_name] = (time.time(), res_dict)
+        return dict(res_dict)
 
-    def get_all_versions(self) -> Dict[str, Dict[str, Any]]:
-        return {name: self.get_version(name) for name in CLI_PACKAGES}
+    def get_all_versions(self, force_refresh: bool = False) -> Dict[str, Dict[str, Any]]:
+        return {name: self.get_version(name, force_refresh=force_refresh) for name in CLI_PACKAGES}
 
     def upgrade_clis(self, targets: Optional[List[str]] = None) -> Dict[str, Any]:
         selected = [t for t in (targets or list(CLI_PACKAGES.keys())) if t in CLI_PACKAGES]
@@ -165,7 +175,8 @@ class CLIManager:
 
         try:
             self._upgrade_running = True
-            before = self.get_all_versions()
+            self._version_cache.clear()
+            before = self.get_all_versions(force_refresh=True)
             os.makedirs(DATA_CLI_DIR, exist_ok=True)
             pkgs = [f"{CLI_PACKAGES[t]['npm_package']}@latest" for t in selected]
             cmd = ["npm", "install", "-g", "--prefix", DATA_CLI_DIR, "--no-audit", "--no-fund", *pkgs]
@@ -177,7 +188,8 @@ class CLIManager:
                 timeout=240,
                 env=self.build_env(),
             )
-            after = self.get_all_versions()
+            self._version_cache.clear()
+            after = self.get_all_versions(force_refresh=True)
             output = ((proc.stdout or "") + "\n" + (proc.stderr or "")).strip()
             summary = {
                 "status": "ok" if proc.returncode == 0 else "error",
