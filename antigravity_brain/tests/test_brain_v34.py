@@ -225,7 +225,7 @@ def test_server_endpoints_budget_and_no_voice_or_secrets(monkeypatch, tmp_path):
 
     r_health = client.get("/health")
     assert r_health.status_code == 200
-    assert r_health.json()["version"] == "3.4.0"
+    assert r_health.json()["version"] == "3.4.1"
     assert r_health.json()["role"] == "cli_host_and_ai_gateway"
 
     r_status = client.get("/api/status")
@@ -287,3 +287,51 @@ def test_server_endpoints_budget_and_no_voice_or_secrets(monkeypatch, tmp_path):
         content = (BRAIN_DIR / fname).read_text(encoding="utf-8")
         assert "192.168." not in content
         assert "060409" not in content
+
+
+def test_claude_and_gemini_oauth_parsing_regressions(monkeypatch, tmp_path):
+    import auth_manager
+    import cli_manager
+
+    monkeypatch.setattr(auth_manager, "DATA_AUTH_ENV_PATH", str(tmp_path / "tokens.json"))
+    monkeypatch.setattr(auth_manager, "GEMINI_SETTINGS_PATH", str(tmp_path / "gemini_settings.json"))
+
+    # 1. Claude JSON status with consoleProfileSignInOffered=true and loggedIn=false must NOT be treated as logged in
+    mgr = cli_manager.CLIManager()
+    fake_bin = tmp_path / "claude"
+    fake_bin.write_text("#!/bin/sh\nexit 0\n")
+    fake_bin.chmod(0o755)
+    monkeypatch.setattr(mgr, "find_binary", lambda _n: str(fake_bin))
+
+    def fake_status_run(cmd, **kwargs):
+        r = MagicMock()
+        r.returncode = 0
+        r.stderr = ""
+        r.stdout = '{"loggedIn": false, "authMethod": "none", "consoleProfileSignInOffered": true}'
+        return r
+
+    monkeypatch.setattr(auth_manager.subprocess, "run", fake_status_run)
+    claude_mgr = auth_manager.ClaudeAuthManager(mgr)
+    assert claude_mgr.check_status() is False
+    assert claude_mgr.is_authenticated is False
+
+    # 2. OSC-8 hyperlink + cursor positioning escapes must NOT glue "Paste code here if prompted" onto URL
+    raw_pty = (
+        "\x1b]8;id=1ypr6tu;https://claude.ai/oauth/authorize?I4rZLKjT8jDGeRCAtzDR\x07"
+        "\x1b[38;5;246mhttps://claude.ai/oauth/authorize?I4rZLKjT8jDGeRCAtzDR\x1b[39m\x1b]8;;\x07\r\r\n"
+        "\x1b[2GPaste\x1b[8Gcode\x1b[13Ghere\x1b[18Gif\x1b[21Gprompted\r\r\n"
+    )
+    extracted_claude = auth_manager._extract_oauth_url(raw_pty, ("claude.ai", "anthropic.com"))
+    assert extracted_claude == "https://claude.ai/oauth/authorize?I4rZLKjT8jDGeRCAtzDR"
+
+    # 3. Google OAuth URL extraction & settings.json writer
+    raw_google = (
+        "\x1b[?1049hPlease visit the following URL to authorize the application:\r\n\r\n"
+        "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=https%3A%2F%2Fcodeassist.google.com%2Fauthcode\r\n\r\n"
+        "\x1b[1GEnter the authorization code: "
+    )
+    extracted_google = auth_manager._extract_oauth_url(raw_google, ("accounts.google.com", "googleapis.com"))
+    assert extracted_google == "https://accounts.google.com/o/oauth2/v2/auth?redirect_uri=https%3A%2F%2Fcodeassist.google.com%2Fauthcode"
+
+    auth_manager._set_gemini_auth_type("oauth-personal")
+    assert '"selectedType": "oauth-personal"' in (tmp_path / "gemini_settings.json").read_text(encoding="utf-8")

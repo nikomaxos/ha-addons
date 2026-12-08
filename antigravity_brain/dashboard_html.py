@@ -7,7 +7,7 @@ def get_dashboard_html() -> str:
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Antigravity Brain v3.4.0 · CLI Host &amp; AI Gateway</title>
+  <title>Antigravity Brain v3.4.1 · CLI Host &amp; AI Gateway</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -80,7 +80,7 @@ def get_dashboard_html() -> str:
       <div class="logo-area">
         <span class="logo-icon">🧠</span>
         <div>
-          <h1>Antigravity Brain <span style="font-size: 13px; color: var(--text-muted); font-weight: 500;">v3.4.0</span></h1>
+          <h1>Antigravity Brain <span style="font-size: 13px; color: var(--text-muted); font-weight: 500;">v3.4.1</span></h1>
           <p style="font-size: 12px; color: var(--text-muted);">Multi-CLI Host (Codex · Claude · Gemini) &amp; Low-Token AI Gateway για Home Assistant &amp; JARVIS</p>
         </div>
       </div>

@@ -12,14 +12,58 @@ import urllib.parse
 from typing import Any, Dict, Optional
 
 DATA_AUTH_ENV_PATH = "/data/cli_auth_tokens.json"
+GEMINI_SETTINGS_PATH = "/data/.gemini/settings.json"
 
-_ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07]*\x07")
+_ANSI_RE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[78c>=<]")
+_CURSOR_SPACE_RE = re.compile(r"\x1b\[[0-9;?]*[CG]")
+_OSC8_URL_RE = re.compile(r"\x1b\]8;[^;\x07]*;(https://[^\x07\s]+)\x07")
 _OAUTH_URL_RE = re.compile(r"(https://[^\s\"'<>]+)")
 _DEVICE_CODE_RE = re.compile(r"\b([A-Z0-9]{4,5}-[A-Z0-9]{4,5})\b")
 
 
 def _strip_ansi(text: str) -> str:
-    return _ANSI_RE.sub("", text or "")
+    spaced = _CURSOR_SPACE_RE.sub(" ", text or "")
+    return _ANSI_RE.sub("", spaced)
+
+
+def _extract_oauth_url(raw_text: str, domains: tuple[str, ...]) -> str:
+    """Extract clean OAuth URL preferring OSC-8 hyperlinks and preserving line breaks."""
+    for url in _OSC8_URL_RE.findall(raw_text or ""):
+        clean = url.strip().rstrip(".,);")
+        if any(d in clean for d in domains):
+            return clean
+    cleaned = _strip_ansi(raw_text or "")
+    for line in cleaned.splitlines():
+        for m in _OAUTH_URL_RE.finditer(line):
+            cand = m.group(1).strip().rstrip(".,);")
+            if any(d in cand for d in domains):
+                return cand
+    return ""
+
+
+def _set_gemini_auth_type(auth_type: str) -> None:
+    """Persist selectedType in /data/.gemini/settings.json preserving existing keys."""
+    os.makedirs(os.path.dirname(GEMINI_SETTINGS_PATH) or ".", exist_ok=True)
+    data: Dict[str, Any] = {}
+    if os.path.isfile(GEMINI_SETTINGS_PATH):
+        try:
+            with open(GEMINI_SETTINGS_PATH, "r", encoding="utf-8") as fh:
+                loaded = json.load(fh)
+            if isinstance(loaded, dict):
+                data = loaded
+        except Exception:
+            data = {}
+    sec = data.setdefault("security", {})
+    if not isinstance(sec, dict):
+        sec = {}
+        data["security"] = sec
+    auth_cfg = sec.setdefault("auth", {})
+    if not isinstance(auth_cfg, dict):
+        auth_cfg = {}
+        sec["auth"] = auth_cfg
+    auth_cfg["selectedType"] = auth_type
+    with open(GEMINI_SETTINGS_PATH, "w", encoding="utf-8") as fh:
+        json.dump(data, fh, indent=2)
 
 
 def _extract_code_from_input(raw: str) -> str:
@@ -391,6 +435,7 @@ class GoogleGeminiAuthManager(_BaseCLIAuthManager):
 
         print(f"[GeminiAuth] Starting Google OAuth flow (run #{run_id})", flush=True)
         try:
+            _set_gemini_auth_type("oauth-personal")
             master, slave = pty.openpty()
             self.master_fd = master
             env = self.cli_manager.build_env({
@@ -398,10 +443,10 @@ class GoogleGeminiAuthManager(_BaseCLIAuthManager):
                 "BROWSER": "echo",
                 "TERM": "xterm-256color",
             })
-            # Run interactive-capable gemini CLI without API key so it emits Google OAuth URL
+            # Run interactive gemini CLI without args or API key so authWithUserCode emits the Google OAuth URL
             env.pop("GEMINI_API_KEY", None)
             self.proc = subprocess.Popen(
-                [bin_path, "-p", "ping"],
+                [bin_path],
                 stdin=slave,
                 stdout=slave,
                 stderr=slave,
@@ -410,30 +455,28 @@ class GoogleGeminiAuthManager(_BaseCLIAuthManager):
             )
             os.close(slave)
 
-            buffer = ""
+            raw_buffer = ""
             while True:
                 rlist, _, _ = select.select([master], [], [], 0.5)
                 if rlist:
                     try:
-                        chunk = os.read(master, 2048)
+                        chunk = os.read(master, 4096)
                     except OSError:
                         break
                     if not chunk:
                         break
                     if self.current_run_id != run_id:
                         return
-                    text = _strip_ansi(chunk.decode("utf-8", errors="replace"))
-                    buffer += text
-                    self.last_output = buffer[-1200:]
-                    # Join wrapped lines inside URL search
-                    compact_buf = re.sub(r"\s+", " ", buffer)
-                    for m in _OAUTH_URL_RE.finditer(compact_buf):
-                        cand = m.group(1)
-                        if "accounts.google.com" in cand or "googleapis.com" in cand:
-                            self.auth_url = cand
-                            break
+                    raw_chunk = chunk.decode("utf-8", errors="replace")
+                    raw_buffer += raw_chunk
+                    clean_text = _strip_ansi(raw_buffer)
+                    self.last_output = clean_text[-1200:]
+                    url = _extract_oauth_url(raw_buffer, ("accounts.google.com", "googleapis.com"))
+                    if url:
+                        self.auth_url = url
                     # Check if credentials file appeared mid-flow
                     if self.check_status():
+                        self._terminate_proc()
                         return
                 elif self.proc.poll() is not None:
                     break
@@ -466,6 +509,7 @@ class GoogleGeminiAuthManager(_BaseCLIAuthManager):
         if not clean:
             return {"status": "error", "message": "Empty Gemini API key"}
         save_token_entry("GEMINI_API_KEY", clean)
+        _set_gemini_auth_type("gemini-api-key")
         self.check_status()
         return {"status": "success", "auth_state": "authenticated", "message": "Gemini API key saved"}
 
@@ -509,13 +553,18 @@ class ClaudeAuthManager(_BaseCLIAuthManager):
             )
             out = ((res.stdout or "") + " " + (res.stderr or "")).strip()
             low = out.lower()
-            if res.returncode == 0 and ("logged in" in low or '"loggedIn": true' in out or '"loggedin":true' in low):
-                self.is_authenticated = True
-                self.auth_pending = False
-                self.auth_state = "authenticated"
-                self.last_error = ""
-                return True
-            if "true" in low and "loggedin" in low:
+            logged_in = False
+            try:
+                parsed = json.loads((res.stdout or "").strip())
+                if isinstance(parsed, dict) and "loggedIn" in parsed:
+                    logged_in = parsed.get("loggedIn") is True
+            except Exception:
+                if res.returncode == 0:
+                    if re.search(r'"loggedIn"\s*:\s*true', out, re.I):
+                        logged_in = True
+                    elif "logged in" in low and "not logged in" not in low:
+                        logged_in = True
+            if logged_in:
                 self.is_authenticated = True
                 self.auth_pending = False
                 self.auth_state = "authenticated"
@@ -561,32 +610,31 @@ class ClaudeAuthManager(_BaseCLIAuthManager):
             )
             os.close(slave)
 
-            buffer = ""
+            raw_buffer = ""
             while True:
                 rlist, _, _ = select.select([master], [], [], 0.5)
                 if rlist:
                     try:
-                        chunk = os.read(master, 2048)
+                        chunk = os.read(master, 4096)
                     except OSError:
                         break
                     if not chunk:
                         break
                     if self.current_run_id != run_id:
                         return
-                    text = _strip_ansi(chunk.decode("utf-8", errors="replace"))
-                    buffer += text
-                    self.last_output = buffer[-1200:]
-                    # Capture OAuth URL (strip line wraps inside URL)
-                    compact = re.sub(r"[\r\n]+", "", buffer)
-                    for m in _OAUTH_URL_RE.finditer(compact):
-                        cand = m.group(1)
-                        if "claude.ai" in cand or "anthropic.com" in cand:
-                            self.auth_url = cand
-                            break
-                    tok_m = re.search(r"(sk-ant-oat\d+-[A-Za-z0-9_-]+)", buffer)
+                    raw_chunk = chunk.decode("utf-8", errors="replace")
+                    raw_buffer += raw_chunk
+                    clean_text = _strip_ansi(raw_buffer)
+                    self.last_output = clean_text[-1200:]
+                    url = _extract_oauth_url(raw_buffer, ("claude.ai", "anthropic.com"))
+                    if url:
+                        self.auth_url = url
+                    compact_tok = re.sub(r"[\r\n]+", "", clean_text)
+                    tok_m = re.search(r"(sk-ant-oat\d+-[A-Za-z0-9_-]+)", compact_tok)
                     if tok_m:
                         save_token_entry("CLAUDE_CODE_OAUTH_TOKEN", tok_m.group(1))
                         self.check_status()
+                        self._terminate_proc()
                         return
                 elif self.proc.poll() is not None:
                     break
