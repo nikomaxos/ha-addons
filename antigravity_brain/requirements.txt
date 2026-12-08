@@ -3,5 +3,3 @@ fastapi
 uvicorn
 pydantic
 requests
-ddgs
-yt-dlp

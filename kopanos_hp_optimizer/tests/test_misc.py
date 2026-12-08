@@ -18,7 +18,10 @@ CONTRACT_MQTT = {
     "sensor.hp_opt_mode", "sensor.hp_opt_phase", "sensor.hp_opt_ab_today", "sensor.hp_opt_zone",
     "sensor.hp_opt_effect_pct", "sensor.hp_opt_kwh_per_hdd_7d", "sensor.hp_opt_last_cycle_kwh",
     "sensor.hp_opt_last_cycle_cost", "sensor.hp_opt_last_action", "sensor.hp_opt_last_report",
-    "binary_sensor.hp_opt_online", "button.hp_opt_pause", "button.hp_opt_resume", "button.hp_opt_rollback", "button.hp_opt_run_report_now",
+    "sensor.hp_opt_last_ai_decision", "sensor.hp_opt_tactic_score", "sensor.hp_opt_znx_status",
+    "sensor.hp_opt_ai_calls_today",
+    "binary_sensor.hp_opt_online", "button.hp_opt_pause", "button.hp_opt_resume",
+    "button.hp_opt_rollback", "button.hp_opt_run_report_now", "button.hp_opt_run_tactic_review",
 }
 
 

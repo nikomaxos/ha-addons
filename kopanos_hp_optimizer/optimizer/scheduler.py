@@ -124,10 +124,11 @@ def is_cycle_safe(kpi: Dict[str, Any], watchdog_trip: Optional[str] = None,
 # ---------------------------------------------------------------- optimizer
 class Optimizer:
     def __init__(self, opts: Any, ha: Any, store: Any, notifier: Any, reporter: Any, mqtt: Any = None,
-                 now_fn: Callable[[], datetime] = lambda: datetime.now(TZ)):
+                 now_fn: Callable[[], datetime] = lambda: datetime.now(TZ), event_engine: Any = None):
         self.opts, self.ha, self.store, self.notifier, self.reporter = opts, ha, store, notifier, reporter
         self.mqtt = mqtt
         self.now = now_fn
+        self.event_engine = event_engine
         self.lock = threading.RLock()
 
     # -- state -------------------------------------------------------------------
@@ -691,6 +692,18 @@ class Optimizer:
         rep = self.store.get("last_report") or {}
         last = (self.store.cycles(1) or [None])[0]
         la = self.store.get("last_action") or {}
+        last_ai = self.store.get("last_ai_decision") or {}
+        last_rev = self.store.get("last_tactic_review") or {}
+        ai_calls = self.store.ai_calls_today() if hasattr(self.store, "ai_calls_today") else 0
+
+        znx_txt = "idle"
+        if self.event_engine and getattr(self.event_engine, "states", None):
+            sts = self.event_engine.states
+            src = (sts.get(E["znx_source"]) or {}).get("state", "?")
+            sol = (sts.get(E["solar_temp"]) or {}).get("state", "?")
+            boi = (sts.get(E["boiler_temp"]) or {}).get("state", "?")
+            znx_txt = f"{src} · S:{sol}°C B:{boi}°C"[:120]
+
         st = {
             "mode": self.mode + (" (paused)" if self.paused else ""),
             "phase": self._read(ULH_PHASE),
@@ -702,6 +715,10 @@ class Optimizer:
             "last_cycle_cost": last["kpi"].get("cost_eur") if last else None,
             "last_action": la.get("text"),
             "last_report": rep.get("short"),
+            "last_ai_decision": last_ai.get("text") or "Αναμονή συμβάντος",
+            "tactic_score": last_rev.get("score"),
+            "znx_status": znx_txt,
+            "ai_calls_today": ai_calls,
         }
         self._pub("mode", st["mode"], {"paused": self.paused, "pause_reason": self.store.get("pause_reason", "")})
         self._pub("phase", st["phase"])
@@ -714,6 +731,10 @@ class Optimizer:
         self._pub("last_cycle_cost", st["last_cycle_cost"])
         self._pub("last_action", st["last_action"], {"timestamp": la.get("ts")})
         self._pub("last_report", st["last_report"], {"markdown": rep.get("markdown"), "title": rep.get("title")})
+        self._pub("last_ai_decision", st["last_ai_decision"], {"timestamp": last_ai.get("ts"), "sev": last_ai.get("sev")})
+        self._pub("tactic_score", st["tactic_score"], {"verdict": last_rev.get("verdict"), "notes": last_rev.get("notes"), "timestamp": last_rev.get("ts")})
+        self._pub("znx_status", st["znx_status"])
+        self._pub("ai_calls_today", st["ai_calls_today"])
         return st
 
     # -- commands (MQTT buttons / web) ---------------------------------------------------------
@@ -726,6 +747,10 @@ class Optimizer:
             return self.rollback()
         if name == "run_report_now":
             return self.close_cycle(force=True)
+        if name == "run_tactic_review":
+            if self.event_engine:
+                return self.event_engine.run_tactic_review(force=True)
+            return {"verdict": "keep", "skipped": True}
         raise ValueError(name)
 
 

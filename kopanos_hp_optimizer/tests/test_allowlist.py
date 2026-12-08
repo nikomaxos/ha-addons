@@ -14,12 +14,18 @@ CONTRACT = {
     "input_number.hp_space_heat_pump_duty",
     "input_boolean.hp_optimizer_autotune_enabled", "input_datetime.hp_optimizer_heartbeat",
     "input_text.hp_optimizer_ab_today", "input_select.hp_ultra_low_phase",
+    "input_number.solar_min_usable_temp", "input_number.solar_switchover_hysteresis",
+    "input_number.boiler_target_temp", "input_number.boiler_hp_boost_shift",
+    "input_number.boiler_hp_charge_duration_min",
 }
 FORBIDDEN = [
     "select.panasonic_heat_pump_main_quiet_mode_level",
     "number.panasonic_heat_pump_main_z1_heat_curve_target_low_temp",
     "switch.panasonic_heat_pump_main_heatpump_state",
     "climate.panasonic_heat_pump_main_z1_temp",
+    "switch.znx_boiler_valve",
+    "switch.znx_solar_heater",
+    "switch.shellypro2_antistasi_iliakou",
     "input_number.hp_eeprom_writes_today",
     "input_number.hp_target_room_temp",
     "input_boolean.hp_empc_autopilot_enabled",
@@ -32,7 +38,7 @@ FORBIDDEN = [
 
 def test_allowlist_is_exactly_contract():
     assert set(ALLOWLIST) == CONTRACT
-    assert len(ALLOWLIST) == 10
+    assert len(ALLOWLIST) == 15
     assert ULH_PHASE in ALLOWLIST
     assert PUMP_DUTY in ALLOWLIST
     with pytest.raises(TypeError):

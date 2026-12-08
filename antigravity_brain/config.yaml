@@ -1,6 +1,6 @@
 name: "Antigravity Brain"
-description: "Smart Voice Assistant Brain powered by Codex, Antigravity, and Gemini with two-phase response"
-version: "3.3.10"
+description: "Multi-CLI Host (Codex, Claude, Gemini) & Low-Token AI Gateway for Home Assistant and JARVIS"
+version: "3.4.0"
 slug: "antigravity_brain"
 init: true
 arch:
@@ -20,40 +20,51 @@ map:
 options:
   api_port: 8000
 
-  # Phase 1: Fast Agent (Instant Voice Responses)
-  fast_agent_engine: "gemini_api"
-  fast_agent_model: "gemini-3.8-flash"
-  fast_agent_thinking: "low"
-  fast_agent_api_key: ""
+  # Default Gateway Routing (used by /v1/chat/completions when model="auto" or unspecified)
+  default_provider: "gemini_api"
+  default_model: "gemini-4-hydrogen"
+  default_thinking: "low"
 
-  # Phase 2: Heavy Agent (Background Deep Research)
-  heavy_agent_engine: "codex_fallback"
-  heavy_agent_model: "auto"
-  heavy_agent_thinking: "high"
+  # Low-Token Event Optimization & Tactic Review Routing
+  optimizer_provider: "auto"
+  optimizer_model: "auto"
+  optimizer_thinking: "low"
 
-  # TTS Engine & Voice Configuration
-  tts_engine: "tts.google_cloud"
-  tts_voice: "el-GR-Chirp3-HD-Laomedeia"
+  # Provider API Keys (optional if using authenticated CLIs)
+  gemini_api_key: ""
+  openai_api_key: ""
+  anthropic_api_key: ""
 
-  # Re-authentication controls (toggle ON and click Save to trigger new auth flow)
-  reauth_codex: false
-  reauth_antigravity: false
+  # Token Budget & Auto-Discovery
+  daily_token_budget: 250000
+  auto_refresh_models_on_boot: true
+
+  # Optional Read-Only MariaDB Access (leave empty if unused)
+  mariadb_host: ""
+  mariadb_user: ""
+  mariadb_password: ""
+  mariadb_database: "homeassistant"
 schema:
   api_port: int
 
-  fast_agent_engine: list(gemini_api|openai_api)
-  fast_agent_model: list(gemini-3.8-flash|gemini-3.1-pro|gemini-2.5-flash|gpt-6-luna|gpt-6.1-sol|gpt-6-astra|o3-mini|gpt-4o|gpt-4o-mini)
-  fast_agent_thinking: list(none|low|medium|high)
-  fast_agent_api_key: password?
+  default_provider: list(gemini_api|openai_api|anthropic_api|codex_cli|claude_cli|gemini_cli)
+  default_model: str
+  default_thinking: list(none|low|medium|high|xhigh)
 
-  heavy_agent_engine: list(codex_fallback|codex_only|antigravity_only|gemini_legacy)
-  heavy_agent_model: list(auto|gpt-6-astra|gpt-6.1-sol|gpt-6-luna|gpt-5|o3|o3-mini|gpt-4o|gemini-3.1-pro)
-  heavy_agent_thinking: list(low|medium|high)
+  optimizer_provider: list(auto|gemini_api|openai_api|anthropic_api|codex_cli|claude_cli|gemini_cli)
+  optimizer_model: str
+  optimizer_thinking: list(none|low|medium|high)
 
-  tts_engine: list(tts.google_cloud|tts.edge_tts_2|tts.openai_tts_openai|tts.piper|tts.google_ai_tts)?
-  tts_voice: list(Zephyr (Bright)|Puck (Upbeat)|Charon (Informative)|Kore (Firm)|Fenrir (Excitable)|Leda (Youthful)|Orus (Firm)|Aoede (Breezy)|Callirrhoe (Easy-going)|Autonoe (Bright)|Enceladus (Breathy)|Iapetus (Clear)|Umbriel (Easy-going)|Algieba (Smooth)|Despina (Smooth)|Erinome (Clear)|Algenib (Gravelly)|Rasalgethi (Informative)|Laomedeia (Upbeat)|Achernar (Soft)|Alnilam (Firm)|Schedar (Even)|Gacrux (Mature)|Pulcherrima (Forward)|Achird (Friendly)|Zubenelgenubi (Casual)|Vindemiatrix (Gentle)|Sadachbia (Lively)|Sadaltager (Knowledgeable)|Sulafat (Warm)|zephyr|puck|charon|kore|fenrir|leda|orus|aoede|callirrhoe|autonoe|enceladus|iapetus|umbriel|algieba|despina|erinome|algenib|rasalgethi|laomedeia|achernar|alnilam|schedar|gacrux|pulcherrima|achird|zubenelgenubi|vindemiatrix|sadachbia|sadaltager|sulafat|el-GR-Chirp3-HD-Laomedeia|el-GR-NestorasNeural|el-GR-AthinaNeural|nova|alloy|el_GR-rapunzelina-medium)?
+  gemini_api_key: password?
+  openai_api_key: password?
+  anthropic_api_key: password?
 
-  reauth_codex: bool?
-  reauth_antigravity: bool?
+  daily_token_budget: int(1000,10000000)
+  auto_refresh_models_on_boot: bool?
+
+  mariadb_host: str?
+  mariadb_user: str?
+  mariadb_password: password?
+  mariadb_database: str?
 ports:
   8000/tcp: 8000

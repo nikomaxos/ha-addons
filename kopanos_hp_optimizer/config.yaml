@@ -1,6 +1,6 @@
 name: "Kopanos HP Optimizer"
 description: "Winter-long heat pump optimizer: KPIs, randomized A/B, per-zone autotune of HA helpers (never writes to the pump)"
-version: "0.2.3"
+version: "0.3.0"
 slug: "kopanos_hp_optimizer"
 url: "https://github.com/ha-addons/kopanos_hp_optimizer"
 arch:
@@ -34,6 +34,11 @@ options:
   remote_work_hours: "09:00-18:00"
   ab_seed: 20261114
   away_exclusion: false
+  event_driven_enabled: true
+  ai_decide_cooldown_min: 20
+  ai_review_interval_hours: 6
+  ai_max_calls_per_day: 24
+  brain_base_url: ""
   log_level: info
 schema:
   mode: list(observe|campaign|ab_test|autotune)
@@ -57,4 +62,9 @@ schema:
     - str?
   ab_seed: int?
   away_exclusion: bool?
+  event_driven_enabled: bool?
+  ai_decide_cooldown_min: int(5,120)?
+  ai_review_interval_hours: int(1,24)?
+  ai_max_calls_per_day: int(1,100)?
+  brain_base_url: str?
   log_level: list(debug|info|warning)?

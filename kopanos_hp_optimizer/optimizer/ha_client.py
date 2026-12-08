@@ -205,3 +205,10 @@ class HAClient:
         if data:
             payload["data"] = data
         self._post("notify", target.split(".", 1)[1], payload)
+
+    def fire_event(self, event_type: str, data: Optional[dict] = None) -> None:
+        """Fire strictly allowlisted custom telemetry events on the HA Core Event Bus."""
+        if event_type not in ("kopanos_hp_opt_decision",):
+            raise WriteRejected(f"event_type {event_type!r} not in allowlist")
+        r = self.s.post(f"{self.base}/events/{event_type}", headers=self._h, json=data or {}, timeout=self.timeout)
+        r.raise_for_status()

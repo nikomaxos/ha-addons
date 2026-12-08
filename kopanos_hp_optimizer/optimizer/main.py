@@ -7,8 +7,10 @@ import sys
 
 import uvicorn
 
+from .brain_client import BrainClient
 from .config import load_options
 from .const import DB_PATH, INGRESS_PORT, VERSION
+from .event_engine import EventEngine
 from .ha_client import HAClient
 from .mqtt_entities import MqttBridge, fetch_mqtt_service
 from .notifier import Notifier, RemoteTTS
@@ -35,6 +37,9 @@ def main() -> None:
     notifier = Notifier(ha, opts.notify_targets, remote, event_cb=store.event)
     reporter = Reporter(make_provider(opts), event_cb=store.event)
     opt = Optimizer(opts, ha, store, notifier, reporter)
+    brain_client = BrainClient(opts.effective_brain_base_url())
+    ev_engine = EventEngine(opt, brain_client, token=token)
+    opt.event_engine = ev_engine
 
     mqtt_cfg = fetch_mqtt_service(token)
     if mqtt_cfg:
@@ -50,10 +55,13 @@ def main() -> None:
 
     runner = Runner(opt)
     runner.start()
+    if opts.event_driven_enabled and token:
+        ev_engine.start()
 
     try:  # uvicorn handles SIGTERM/SIGINT and returns
         uvicorn.run(create_app(opt), host="0.0.0.0", port=INGRESS_PORT, log_level="warning", access_log=False)
     finally:
+        ev_engine.stop()
         runner.stop_evt.set()
         if opt.mqtt:
             opt.mqtt.stop()

@@ -7,6 +7,8 @@ import threading
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional
 
+from .const import TZ
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS cycles (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -25,6 +27,32 @@ CREATE TABLE IF NOT EXISTS plans (
 );
 CREATE TABLE IF NOT EXISTS events (
   id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, kind TEXT NOT NULL, message TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS ai_decisions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  event_type TEXT NOT NULL,
+  severity TEXT NOT NULL,
+  action TEXT NOT NULL,
+  changes_json TEXT NOT NULL,
+  applied_json TEXT NOT NULL,
+  znx_hint TEXT,
+  reason TEXT,
+  confidence REAL,
+  tokens_total INTEGER DEFAULT 0,
+  vetoed INTEGER DEFAULT 0,
+  veto_reason TEXT
+);
+CREATE TABLE IF NOT EXISTS tactic_reviews (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  ts TEXT NOT NULL,
+  window_hours REAL NOT NULL,
+  verdict TEXT NOT NULL,
+  score INTEGER NOT NULL,
+  changes_json TEXT NOT NULL,
+  applied_json TEXT NOT NULL,
+  tactic_notes TEXT,
+  tokens_total INTEGER DEFAULT 0
 );
 """
 
@@ -139,3 +167,107 @@ class Store:
         with self._lock:
             rows = self.db.execute("SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
         return [dict(r) for r in rows]
+
+    # ai_decisions & tactic_reviews ------------------------------------------------
+    def save_ai_decision(
+        self,
+        *,
+        event_type: str,
+        severity: str,
+        action: str,
+        changes: Dict[str, Any],
+        applied: Dict[str, Any],
+        znx_hint: str = "",
+        reason: str = "",
+        confidence: float = 0.0,
+        tokens_total: int = 0,
+        vetoed: bool = False,
+        veto_reason: str = "",
+    ) -> None:
+        with self._lock:
+            self.db.execute(
+                """INSERT INTO ai_decisions
+                   (ts, event_type, severity, action, changes_json, applied_json, znx_hint, reason, confidence, tokens_total, vetoed, veto_reason)
+                   VALUES(?,?,?,?,?,?,?,?,?,?,?,?)""",
+                (
+                    _now(),
+                    event_type[:64],
+                    severity[:16],
+                    action[:24],
+                    json.dumps(changes or {}, ensure_ascii=False),
+                    json.dumps(applied or {}, ensure_ascii=False),
+                    (znx_hint or "")[:200],
+                    (reason or "")[:300],
+                    float(confidence or 0.0),
+                    int(tokens_total or 0),
+                    1 if vetoed else 0,
+                    (veto_reason or "")[:200],
+                ),
+            )
+            self.db.commit()
+
+    def recent_ai_decisions(self, limit: int = 30) -> List[Dict[str, Any]]:
+        with self._lock:
+            rows = self.db.execute("SELECT * FROM ai_decisions ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["changes"] = json.loads(d.pop("changes_json") or "{}")
+            d["applied"] = json.loads(d.pop("applied_json") or "{}")
+            d["vetoed"] = bool(d.get("vetoed"))
+            out.append(d)
+        return out
+
+    def ai_calls_today(self) -> int:
+        day_prefix = datetime.now(TZ).strftime("%Y-%m-%d")
+        today_utc = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        with self._lock:
+            c1 = self.db.execute(
+                "SELECT COUNT(*) AS n FROM ai_decisions WHERE (ts LIKE ? OR ts LIKE ?) AND tokens_total > 0",
+                (f"{day_prefix}%", f"{today_utc}%"),
+            ).fetchone()["n"]
+            c2 = self.db.execute(
+                "SELECT COUNT(*) AS n FROM tactic_reviews WHERE (ts LIKE ? OR ts LIKE ?) AND tokens_total > 0",
+                (f"{day_prefix}%", f"{today_utc}%"),
+            ).fetchone()["n"]
+        return int(c1) + int(c2)
+
+    def save_tactic_review(
+        self,
+        *,
+        window_hours: float,
+        verdict: str,
+        score: int,
+        changes: Dict[str, Any],
+        applied: Dict[str, Any],
+        tactic_notes: str = "",
+        tokens_total: int = 0,
+    ) -> None:
+        with self._lock:
+            self.db.execute(
+                """INSERT INTO tactic_reviews
+                   (ts, window_hours, verdict, score, changes_json, applied_json, tactic_notes, tokens_total)
+                   VALUES(?,?,?,?,?,?,?,?)""",
+                (
+                    _now(),
+                    float(window_hours),
+                    verdict[:24],
+                    int(score),
+                    json.dumps(changes or {}, ensure_ascii=False),
+                    json.dumps(applied or {}, ensure_ascii=False),
+                    (tactic_notes or "")[:400],
+                    int(tokens_total or 0),
+                ),
+            )
+            self.db.commit()
+
+    def recent_tactic_reviews(self, limit: int = 20) -> List[Dict[str, Any]]:
+        with self._lock:
+            rows = self.db.execute("SELECT * FROM tactic_reviews ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
+        out = []
+        for r in rows:
+            d = dict(r)
+            d["changes"] = json.loads(d.pop("changes_json") or "{}")
+            d["applied"] = json.loads(d.pop("applied_json") or "{}")
+            out.append(d)
+        return out

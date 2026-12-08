@@ -77,7 +77,23 @@ class Options:
     remote_conditions: List[str] = field(default_factory=list)
     ab_seed: int = 20261114
     away_exclusion: bool = False
+    event_driven_enabled: bool = True
+    ai_decide_cooldown_min: int = 20
+    ai_review_interval_hours: int = 6
+    ai_max_calls_per_day: int = 24
+    brain_base_url: str = ""
     log_level: str = "info"
+
+    def effective_brain_base_url(self) -> str:
+        raw = (self.brain_base_url or "").strip()
+        if not raw and (self.llm_brain_url or "").strip():
+            u = self.llm_brain_url.strip()
+            for suffix in ("/v1/chat/completions", "/chat/completions", "/v1"):
+                if u.endswith(suffix):
+                    u = u[: -len(suffix)]
+                    break
+            raw = u.rstrip("/")
+        return raw.rstrip("/") if raw else "http://3210f28f-antigravity-brain:8000"
 
     def redacted(self) -> Dict[str, Any]:
         d = {f.name: getattr(self, f.name) for f in fields(self)}
@@ -128,6 +144,24 @@ def parse_options(raw: Dict[str, Any]) -> Options:
     except (TypeError, ValueError):
         o.ab_seed = 20261114
     o.away_exclusion = bool(o.away_exclusion)
+    o.event_driven_enabled = bool(o.event_driven_enabled)
+    try:
+        o.ai_decide_cooldown_min = max(5, min(120, int(o.ai_decide_cooldown_min)))
+    except (TypeError, ValueError):
+        o.ai_decide_cooldown_min = 20
+    try:
+        o.ai_review_interval_hours = max(1, min(24, int(o.ai_review_interval_hours)))
+    except (TypeError, ValueError):
+        o.ai_review_interval_hours = 6
+    try:
+        o.ai_max_calls_per_day = max(1, min(100, int(o.ai_max_calls_per_day)))
+    except (TypeError, ValueError):
+        o.ai_max_calls_per_day = 24
+    if o.brain_base_url:
+        if not re.match(r"^https?://[A-Za-z0-9.\-:]+(/.*)?$", str(o.brain_base_url).strip()):
+            o.brain_base_url = ""
+        else:
+            o.brain_base_url = str(o.brain_base_url).strip().rstrip("/")
     return o
 
 

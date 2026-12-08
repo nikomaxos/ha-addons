@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Europe/Athens")
 ADDON_SLUG = "kopanos_hp_optimizer"
-VERSION = "0.2.3"
+VERSION = "0.3.0"
 DB_PATH = "/data/optimizer.db"
 OPTIONS_PATH = "/data/options.json"
 INGRESS_PORT = 8010
@@ -46,6 +46,13 @@ PUMP_DUTY = "input_number.hp_space_heat_pump_duty"
 AUTOTUNE_ENABLED = "input_boolean.hp_optimizer_autotune_enabled"
 AB_TODAY = "input_text.hp_optimizer_ab_today"
 
+# Safe supervisory DHW (ZNX) input_number helpers (never raw switch.znx_* / switch.shellypro*)
+SOLAR_MIN_TEMP = "input_number.solar_min_usable_temp"
+SOLAR_HYST = "input_number.solar_switchover_hysteresis"
+BOILER_TARGET = "input_number.boiler_target_temp"
+BOILER_HP_SHIFT = "input_number.boiler_hp_boost_shift"
+BOILER_HP_DUR = "input_number.boiler_hp_charge_duration_min"
+
 PHASES = ("off", "fixes", "quiet", "ramp", "tuned")
 
 WATCHDOG_REASON = "input_text.hp_ultra_low_watchdog_reason"
@@ -63,11 +70,18 @@ _ALLOW = {
     HEARTBEAT: HelperSpec(HEARTBEAT, "datetime"),
     AB_TODAY: HelperSpec(AB_TODAY, "text", default="NA", options=("ON", "OFF", "NA")),
     ULH_PHASE: HelperSpec(ULH_PHASE, "select", default="fixes", options=PHASES),
+    SOLAR_MIN_TEMP: HelperSpec(SOLAR_MIN_TEMP, "number", default=42.0, minimum=30.0, maximum=55.0, step=0.5),
+    SOLAR_HYST: HelperSpec(SOLAR_HYST, "number", default=3.5, minimum=1.0, maximum=8.0, step=0.5),
+    BOILER_TARGET: HelperSpec(BOILER_TARGET, "number", default=47.0, minimum=40.0, maximum=60.0, step=1.0),
+    BOILER_HP_SHIFT: HelperSpec(BOILER_HP_SHIFT, "number", default=4.0, minimum=1.0, maximum=10.0, step=0.5),
+    BOILER_HP_DUR: HelperSpec(BOILER_HP_DUR, "number", default=45.0, minimum=15.0, maximum=90.0, step=5.0),
 }
 ALLOWLIST: Mapping[str, HelperSpec] = MappingProxyType(_ALLOW)
-assert len(ALLOWLIST) == 10, "contract defines 10 writable helpers"
+assert len(ALLOWLIST) == 15, "contract defines 15 writable helpers (10 HP + 5 ZNX)"
 
 TUNABLE_PARAMS = (RAMP_MULT, MAX_HZ, STEP_INTERVAL, QUIET3, PUMP_DUTY)
+ZNX_TUNABLE_PARAMS = (SOLAR_MIN_TEMP, SOLAR_HYST, BOILER_TARGET, BOILER_HP_SHIFT, BOILER_HP_DUR)
+ALL_AI_TUNABLE = (*TUNABLE_PARAMS, *ZNX_TUNABLE_PARAMS)
 SAFE_DEFAULTS = MappingProxyType({MAX_HZ: 22.0, RAMP_MULT: 2.0, STEP_INTERVAL: 30.0, QUIET3: 6.0, PUMP_DUTY: 150.0})
 TUNED_INCUMBENT_DEFAULTS = MappingProxyType({MAX_HZ: 22.0, RAMP_MULT: 2.0, STEP_INTERVAL: 30.0, QUIET3: 6.0, PUMP_DUTY: 112.0})
 
@@ -76,9 +90,9 @@ MODES = ("observe", "campaign", "ab_test", "autotune")
 # Which helpers each mode may write (heartbeat always). observe = heartbeat ONLY.
 MODE_WRITABLE: Mapping[str, frozenset] = MappingProxyType({
     "observe": frozenset({HEARTBEAT}),
-    "campaign": frozenset({HEARTBEAT, ULH_ENABLED, ULH_PHASE, AB_TODAY, MAX_HZ, RAMP_MULT, STEP_INTERVAL, QUIET3, PUMP_DUTY, AUTOTUNE_ENABLED}),
+    "campaign": frozenset({HEARTBEAT, ULH_ENABLED, ULH_PHASE, AB_TODAY, *TUNABLE_PARAMS, *ZNX_TUNABLE_PARAMS, AUTOTUNE_ENABLED}),
     "ab_test": frozenset({HEARTBEAT, ULH_ENABLED, AB_TODAY, AUTOTUNE_ENABLED}),
-    "autotune": frozenset({HEARTBEAT, ULH_ENABLED, AB_TODAY, AUTOTUNE_ENABLED, *TUNABLE_PARAMS}),
+    "autotune": frozenset({HEARTBEAT, ULH_ENABLED, AB_TODAY, AUTOTUNE_ENABLED, *TUNABLE_PARAMS, *ZNX_TUNABLE_PARAMS}),
 })
 
 # Read-only service calls (return_response) that are permitted.
@@ -106,6 +120,22 @@ E = MappingProxyType({
     "outlet": "sensor.panasonic_heat_pump_main_main_outlet_temp",            # °C (watchdog frost rule)
     "t_eff": "sensor.hp_effective_outdoor_temp",                             # °C (watchdog frost rule)
     "weather": "weather.forecast_home",
+    # ZNX / DHW live read-only telemetry
+    "solar_temp": "sensor.solar_effective_temp",
+    "boiler_temp": "sensor.boiler_effective_temp",
+    "solar_gain": "sensor.solar_collector_gain_index",
+    "znx_source": "sensor.znx_source_status",
+    "znx_threeway": "sensor.znx_threeway_status",
+    "znx_cost_advisor": "sensor.znx_cost_advisor",
+    "znx_legionella": "sensor.znx_legionella_status",
+    "znx_forecast": "sensor.znx_solar_recovery_forecast",
+    "znx_boiler_kwh": "sensor.znx_boiler_energy_daily",
+    "znx_solar_kwh": "sensor.znx_solar_energy_daily",
+    "boiler_power": "sensor.boiler_live_electric_power",
+    "solar_power": "sensor.solar_live_electric_power",
+    "znx_legionella_active": "input_boolean.znx_legionella_cycle_active",
+    "solar_auto": "input_boolean.solar_smart_auto_enabled",
+    "boiler_auto": "input_boolean.boiler_smart_auto_enabled",
 })
 
 # ---------------------------------------------------------------- zones

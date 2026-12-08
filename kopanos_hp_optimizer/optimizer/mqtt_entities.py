@@ -14,7 +14,7 @@ log = logging.getLogger(__name__)
 BASE = ADDON_SLUG
 AVAIL = f"{BASE}/availability"
 DISC = "homeassistant"
-COMMANDS = ("pause", "resume", "rollback", "run_report_now")
+COMMANDS = ("pause", "resume", "rollback", "run_report_now", "run_tactic_review")
 DEVICE = {"identifiers": [ADDON_SLUG], "name": "Kopanos HP Optimizer", "manufacturer": "Kopanos Home",
           "model": "HP Optimizer add-on", "sw_version": VERSION}
 
@@ -30,13 +30,18 @@ ENTITIES: Dict[str, tuple] = {
     "last_cycle_cost": ("sensor", "HP Opt Last Cycle Cost", {"unit_of_measurement": "€", "icon": "mdi:currency-eur"}),
     "last_action": ("sensor", "HP Opt Last Action", {"icon": "mdi:history"}),
     "last_report": ("sensor", "HP Opt Last Report", {"icon": "mdi:file-document"}),
+    "last_ai_decision": ("sensor", "HP Opt Last AI Decision", {"icon": "mdi:brain"}),
+    "tactic_score": ("sensor", "HP Opt Tactic Score", {"unit_of_measurement": "/100", "state_class": "measurement", "icon": "mdi:gauge"}),
+    "znx_status": ("sensor", "HP Opt ZNX Status", {"icon": "mdi:water-boiler"}),
+    "ai_calls_today": ("sensor", "HP Opt AI Calls Today", {"state_class": "measurement", "icon": "mdi:counter"}),
     "online": ("binary_sensor", "HP Opt Online", {"device_class": "connectivity"}),
     "pause": ("button", "HP Opt Pause", {"icon": "mdi:pause"}),
     "resume": ("button", "HP Opt Resume", {"icon": "mdi:play"}),
     "rollback": ("button", "HP Opt Rollback", {"icon": "mdi:undo"}),
     "run_report_now": ("button", "HP Opt Run Report Now", {"icon": "mdi:file-chart"}),
+    "run_tactic_review": ("button", "HP Opt Run Tactic Review", {"icon": "mdi:refresh-auto"}),
 }
-assert len(ENTITIES) == 15
+assert len(ENTITIES) == 20
 
 
 def discovery_payloads() -> Dict[str, Dict[str, Any]]:

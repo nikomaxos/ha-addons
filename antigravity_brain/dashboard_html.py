@@ -1,4 +1,5 @@
-# Dashboard HTML Generator for Antigravity Brain Ingress UI v3.1.2
+"""Ingress Web Dashboard HTML Generator for Antigravity Brain v3.4.0 (Pure CLI Host & AI Gateway)."""
+
 
 def get_dashboard_html() -> str:
     return """<!DOCTYPE html>
@@ -6,12 +7,12 @@ def get_dashboard_html() -> str:
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Antigravity Brain v3.1.2</title>
+  <title>Antigravity Brain v3.4.0 · CLI Host &amp; AI Gateway</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --card-bg: #1e293b;
-      --card-border: #334155;
+      --bg: #0b1120;
+      --card-bg: #162033;
+      --card-border: #28354d;
       --text: #f8fafc;
       --text-muted: #94a3b8;
       --primary: #3b82f6;
@@ -19,56 +20,58 @@ def get_dashboard_html() -> str:
       --success: #10b981;
       --warning: #f59e0b;
       --error: #ef4444;
-      --code-bg: #090d16;
+      --purple: #8b5cf6;
+      --code-bg: #080d1a;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-    body { background-color: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
-    .container { max-width: 950px; margin: 0 auto; }
-    header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--card-border); }
+    body { background: var(--bg); color: var(--text); padding: 20px; line-height: 1.5; }
+    .container { max-width: 1120px; margin: 0 auto; }
+    header { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-bottom: 20px; padding-bottom: 16px; border-bottom: 1px solid var(--card-border); }
     .logo-area { display: flex; align-items: center; gap: 12px; }
-    .logo-icon { font-size: 32px; }
-    h1 { font-size: 22px; font-weight: 700; }
-    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9999px; font-size: 12px; font-weight: 600; text-transform: uppercase; }
-    .badge-success { background: rgba(16, 185, 129, 0.15); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.3); }
-    .badge-warning { background: rgba(245, 158, 11, 0.15); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.3); }
-    .badge-error { background: rgba(239, 68, 68, 0.15); color: var(--error); border: 1px solid rgba(239, 68, 68, 0.3); }
-    .pulse { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: pulse 2s infinite; }
-    @keyframes pulse { 0% { opacity: 1; } 50% { opacity: 0.3; } 100% { opacity: 1; } }
+    .logo-icon { font-size: 30px; }
+    h1 { font-size: 21px; font-weight: 700; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 
-    .section-title { font-size: 16px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
-    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; margin-bottom: 24px; }
-    .card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 20px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
-    .card-title { font-size: 16px; font-weight: 600; margin-bottom: 12px; display: flex; align-items: center; justify-content: space-between; }
-    .meta-item { display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 14px; }
-    .meta-label { color: var(--text-muted); }
-    .meta-val { font-weight: 500; }
+    .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 9999px; font-size: 11px; font-weight: 700; text-transform: uppercase; }
+    .badge-success { background: rgba(16, 185, 129, 0.16); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.35); }
+    .badge-warning { background: rgba(245, 158, 11, 0.16); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.35); }
+    .badge-error { background: rgba(239, 68, 68, 0.16); color: var(--error); border: 1px solid rgba(239, 68, 68, 0.35); }
+    .badge-info { background: rgba(59, 130, 246, 0.16); color: #60a5fa; border: 1px solid rgba(59, 130, 246, 0.35); }
 
-    /* Buttons */
-    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; border: none; transition: 0.2s ease; }
-    .btn-primary { background: var(--primary); color: white; }
+    .section-title { font-size: 15px; font-weight: 700; margin: 22px 0 12px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); gap: 16px; }
+    .card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 18px; }
+    .card-title { font-size: 15px; font-weight: 600; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+
+    .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 13px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; border: none; transition: 0.15s ease; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--primary); color: #fff; }
     .btn-primary:hover { background: var(--primary-hover); }
-    .btn-warning { background: var(--warning); color: #000; font-weight: 700; }
-    .btn-warning:hover { background: #d97706; }
-    .btn-success { background: var(--success); color: white; }
-    .btn-success:hover { background: #059669; }
+    .btn-warning { background: var(--warning); color: #000; }
+    .btn-success { background: var(--success); color: #fff; }
+    .btn-purple { background: var(--purple); color: #fff; }
     .btn-outline { background: transparent; border: 1px solid var(--card-border); color: var(--text); }
-    .btn-outline:hover { background: rgba(255,255,255,0.05); }
+    .btn-outline:hover { background: rgba(255,255,255,0.06); }
+    .btn-danger-outline { background: transparent; border: 1px solid rgba(239, 68, 68, 0.45); color: #fca5a5; }
+    .btn-sm { padding: 6px 10px; font-size: 12px; }
 
-    /* CLI Auth Boxes */
-    .cli-auth-box { background: rgba(15, 23, 42, 0.6); border: 1px solid var(--card-border); border-radius: 10px; padding: 14px; margin-top: 14px; }
-    .code-display { font-family: monospace; font-size: 24px; font-weight: 700; background: var(--code-bg); padding: 10px 18px; border-radius: 8px; border: 1px dashed var(--warning); letter-spacing: 2px; color: #fbbf24; text-align: center; }
-    .input-field { width: 100%; padding: 10px 14px; background: var(--code-bg); border: 1px solid var(--card-border); color: white; border-radius: 8px; font-family: monospace; font-size: 13px; margin: 8px 0; }
+    .cli-meta { font-size: 12px; color: var(--text-muted); margin-bottom: 10px; display: flex; justify-content: space-between; gap: 8px; }
+    .cli-auth-box { background: rgba(8, 13, 26, 0.72); border: 1px solid var(--card-border); border-radius: 10px; padding: 12px; margin-top: 12px; }
+    .code-display { font-family: monospace; font-size: 22px; font-weight: 700; background: var(--code-bg); padding: 8px 14px; border-radius: 8px; border: 1px dashed var(--warning); letter-spacing: 2px; color: #fbbf24; text-align: center; margin: 8px 0; }
+    .url-box { font-family: monospace; font-size: 11px; background: var(--code-bg); border: 1px solid var(--card-border); padding: 7px 9px; border-radius: 6px; color: #93c5fd; word-break: break-all; margin: 6px 0; max-height: 74px; overflow-y: auto; }
+    .err-box { background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.35); color: #fecaca; padding: 8px 10px; border-radius: 8px; font-size: 12px; margin-top: 10px; word-break: break-word; }
+    .input-field { width: 100%; padding: 9px 12px; background: var(--code-bg); border: 1px solid var(--card-border); color: white; border-radius: 8px; font-family: monospace; font-size: 13px; margin: 6px 0; }
     .input-field:focus { outline: none; border-color: var(--primary); }
 
-    .tasks-section { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 20px; }
-    .task-item { border-bottom: 1px solid var(--card-border); padding: 12px 0; }
-    .task-item:last-child { border-bottom: none; }
-    .task-header { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-muted); margin-bottom: 4px; }
-    .task-text { font-size: 14px; margin-bottom: 6px; font-weight: 500; }
-    .task-response { font-size: 13px; color: #cbd5e1; background: var(--code-bg); padding: 10px; border-radius: 6px; margin-top: 6px; white-space: pre-wrap; }
-    
-    .copy-toast { position: fixed; bottom: 20px; right: 20px; background: var(--success); color: white; padding: 10px 16px; border-radius: 8px; font-size: 14px; font-weight: 600; opacity: 0; transition: opacity 0.3s ease; pointer-events: none; z-index: 100; }
-    .copy-toast.show { opacity: 1; }
+    .progress-bar { width: 100%; height: 10px; background: var(--code-bg); border-radius: 999px; overflow: hidden; border: 1px solid var(--card-border); margin: 8px 0; }
+    .progress-fill { height: 100%; background: linear-gradient(90deg, var(--success), var(--primary)); transition: width 0.3s ease; }
+
+    .log-box { background: var(--code-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 10px 12px; font-family: monospace; font-size: 12px; color: #cbd5e1; white-space: pre-wrap; max-height: 180px; overflow-y: auto; margin-top: 10px; }
+    .req-item { border-bottom: 1px solid var(--card-border); padding: 10px 0; font-size: 13px; }
+    .req-item:last-child { border-bottom: none; }
+    .toast { position: fixed; bottom: 20px; right: 20px; background: var(--success); color: white; padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; opacity: 0; transition: opacity 0.25s ease; pointer-events: none; z-index: 200; }
+    .toast.show { opacity: 1; }
   </style>
 </head>
 <body>
@@ -77,239 +80,367 @@ def get_dashboard_html() -> str:
       <div class="logo-area">
         <span class="logo-icon">🧠</span>
         <div>
-          <h1>Antigravity Brain</h1>
-          <p style="font-size: 12px; color: var(--text-muted);">Διφασικός Εγκέφαλος Φωνητικού Βοηθού Home Assistant</p>
+          <h1>Antigravity Brain <span style="font-size: 13px; color: var(--text-muted); font-weight: 500;">v3.4.0</span></h1>
+          <p style="font-size: 12px; color: var(--text-muted);">Multi-CLI Host (Codex · Claude · Gemini) &amp; Low-Token AI Gateway για Home Assistant &amp; JARVIS</p>
         </div>
       </div>
-      <div id="system-badge" class="badge badge-success">
-        <span class="pulse"></span>
-        <span>Online v3.1.2</span>
+      <div class="toolbar">
+        <button id="btn-upgrade-clis" class="btn btn-purple" onclick="upgradeAllCLIs()">⬆️ Upgrade CLI Versions</button>
+        <button id="btn-refresh-models" class="btn btn-primary" onclick="refreshModels()">🔄 Auto-Update Models</button>
+        <span id="system-badge" class="badge badge-success">Online</span>
       </div>
     </header>
 
-    <!-- SECTION: CLI MANAGEMENT / AUTHENTICATION CONTROLS -->
-    <div style="margin-bottom: 24px;">
-      <div class="section-title">
-        <span>🎮 Κέντρο Ελέγχου Συνδέσεων CLI (CLI Management)</span>
-        <span style="font-size: 12px; font-weight: normal; color: var(--text-muted);">Πατήστε το αντίστοιχο κουμπί για εκκίνηση αυθεντικοποίησης</span>
-      </div>
-      <div class="grid">
-        
-        <!-- CARD 1: OPENAI CODEX CLI -->
-        <div class="card" id="codex-card">
-          <div class="card-title">
-            <span>🔑 OpenAI Codex CLI</span>
-            <span id="codex-badge" class="badge badge-error">Μη Συνδεδεμένο</span>
-          </div>
-          <p id="codex-desc" style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px;">
-            Μοντέλο <strong>GPT-5.6 Sol</strong> για αυτόνομη σύνταξη κώδικα, SQL αναλύσεις και διερεύνηση βάσης.
-          </p>
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <button id="btn-codex-trigger" class="btn btn-warning" onclick="triggerCodexAuth()">
-              🔑 Σύνδεση / Νέος Κωδικός
-            </button>
-          </div>
-
-          <!-- Pending Box for Codex -->
-          <div id="codex-pending-box" class="cli-auth-box" style="display: none;">
-            <div style="font-size: 12px; color: var(--warning); font-weight: 600; margin-bottom: 8px;">
-              Απαιτείται Έγκριση Συσκευής OpenAI:
-            </div>
-            <div id="codex-code-display" class="code-display">----</div>
-            <div style="display: flex; gap: 8px; margin-top: 10px;">
-              <button class="btn btn-outline" style="flex: 1;" onclick="copyCodexCode()">📋 Αντιγραφή</button>
-              <a id="codex-auth-link" href="https://auth.openai.com/codex/device" target="_blank" class="btn btn-warning" style="flex: 1;">🚀 Άνοιγμα Σελίδας</a>
-            </div>
-            <div style="margin-top: 8px; display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted);">
-              <span>⏳ Υπολειπόμενος χρόνος:</span>
-              <span id="codex-timer" style="font-family: monospace; font-weight: 700; color: #fbbf24;">15:00</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- CARD 2: GOOGLE ANTIGRAVITY CLI -->
-        <div class="card" id="agy-card">
-          <div class="card-title">
-            <span>🌐 Google Antigravity CLI</span>
-            <span id="agy-badge" class="badge badge-error">Μη Συνδεδεμένο</span>
-          </div>
-          <p id="agy-desc" style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px;">
-            Μοντέλα <strong>Gemini 3.8 / Pro High</strong> με αυτόνομη εκτέλεση εντολών τερματικού.
-          </p>
-          <div style="display: flex; gap: 8px; flex-wrap: wrap;">
-            <button id="btn-agy-trigger" class="btn btn-primary" onclick="triggerAgyAuth()">
-              🔑 Σύνδεση με Google
-            </button>
-          </div>
-
-          <!-- Pending Box for Antigravity -->
-          <div id="agy-pending-box" class="cli-auth-box" style="display: none;">
-            <div style="font-size: 12px; color: var(--primary); font-weight: 600; margin-bottom: 8px;">
-              Βήμα 1: Συνδεθείτε με τον λογαριασμό Google
-            </div>
-            <a id="agy-auth-link" href="#" target="_blank" class="btn btn-warning" style="width: 100%; margin-bottom: 8px;">
-              🚀 Άνοιγμα Σελίδας Σύνδεσης Google
-            </a>
-            <div style="margin-bottom: 12px; display: flex; justify-content: space-between; font-size: 12px; color: var(--text-muted);">
-              <span>⏳ Χρονικό όριο Google:</span>
-              <span id="agy-timer" style="font-family: monospace; font-weight: 700; color: #fbbf24;">01:05</span>
-            </div>
-            <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 4px;">
-              Βήμα 2: Επικολλήστε τον Κωδικό Εξουσιοδότησης (Authorization Code) ή το URL επιστροφής:
-            </div>
-            <input type="text" id="agy-code-input" class="input-field" placeholder="π.χ. 4/0A... ή επικολλήστε όλο το URL">
-            <button id="btn-agy-submit" class="btn btn-success" style="width: 100%; margin-top: 4px;" onclick="submitAgyCode()">
-              ✅ Υποβολή Κωδικού &amp; Ολοκλήρωση
-            </button>
-            <div id="agy-feedback" style="font-size: 12px; margin-top: 6px; text-align: center;"></div>
-          </div>
-        </div>
-
-      </div>
-    </div>
-
-    <!-- Agent Cards (Phase 1 & Phase 2) -->
-    <div class="grid">
-      <!-- Fast Agent -->
-      <div class="card">
-        <div class="card-title">
-          <span>⚡ Phase 1: Fast Agent</span>
-          <span id="fast-status" class="badge badge-success">Ενεργός</span>
-        </div>
-        <div class="meta-item">
-          <span class="meta-label">Μηχανή:</span>
-          <span id="fast-engine" class="meta-val">Gemini API</span>
-        </div>
-        <div class="meta-item">
-          <span class="meta-label">Μοντέλο:</span>
-          <span id="fast-model" class="meta-val">gemini-3.8-flash</span>
-        </div>
-        <div class="meta-item">
-          <span class="meta-label">Χρόνος Απόκρισης:</span>
-          <span class="meta-val">&lt; 3.5 δευτερόλεπτα</span>
-        </div>
-        <div class="meta-item">
-          <span class="meta-label">Ρόλος:</span>
-          <span class="meta-val" style="color: var(--text-muted); font-size: 12px;">Έλεγχος συσκευών &amp; άμεση επιβεβαίωση</span>
-        </div>
-      </div>
-
-      <!-- Heavy Agent -->
-      <div class="card">
-        <div class="card-title">
-          <span>🔬 Phase 2: Heavy Agent</span>
-          <span id="heavy-status" class="badge badge-success">Έτοιμο</span>
-        </div>
-        <div class="meta-item">
-          <span class="meta-label">Κύρια Μηχανή:</span>
-          <span class="meta-val">Codex CLI (gpt-5.6-sol)</span>
-        </div>
-        <div class="meta-item">
-          <span class="meta-label">Δευτερεύουσα Μηχανή:</span>
-          <span class="meta-val">Antigravity CLI (Gemini Pro)</span>
-        </div>
-        <div class="meta-item">
-          <span class="meta-label">Εφεδρική Μηχανή:</span>
-          <span class="meta-val">Gemini 3.1 Pro Preview</span>
-        </div>
-        <div class="meta-item">
-          <span class="meta-label">Έξοδος Αποτελεσμάτων:</span>
-          <span class="meta-val" style="color: var(--text-muted); font-size: 12px;">Persistent Notif &amp; HD TTS Speak</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- SECTION: FAST AGENT MODEL & ENGINE SETTINGS -->
-    <div style="margin-bottom: 24px;">
-      <div class="section-title">
-        <span>⚡ Ρυθμίσεις Fast Agent (Μηχανή &amp; Μοντέλο Άμεσης Απόκρισης)</span>
-        <span style="font-size: 12px; font-weight: normal; color: var(--text-muted);">Δυναμική επιλογή μοντέλου ανάλογα με τη μηχανή για αποφυγή λαθών</span>
-      </div>
-      <div class="card">
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; align-items: end;">
-          <div>
-            <label style="display: block; font-size: 13px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">Μηχανή (Fast Agent Engine):</label>
-            <select id="fast-engine-select" class="input-field" style="margin: 0;" onchange="onFastEngineChange()">
-              <option value="gemini_api">Google Gemini API</option>
-              <option value="openai_api">OpenAI API</option>
-            </select>
-          </div>
-          <div>
-            <label style="display: block; font-size: 13px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">Μοντέλο (Dynamic Model Selector):</label>
-            <select id="fast-model-select" class="input-field" style="margin: 0;">
-              <!-- Dynamically populated based on selected engine -->
-            </select>
-          </div>
-          <div>
-            <label style="display: block; font-size: 13px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">Επίπεδο Σκέψης (Thinking / Reasoning):</label>
-            <select id="fast-thinking-select" class="input-field" style="margin: 0;">
-              <option value="none">None (Χωρίς Reasoning - Άμεσο)</option>
-              <option value="low">Low (Χαμηλό Reasoning)</option>
-              <option value="medium">Medium (Μέτριο Reasoning)</option>
-              <option value="high">High (Μέγιστο Reasoning)</option>
-            </select>
-          </div>
-          <div>
-            <button class="btn btn-primary" style="width: 100%; height: 42px;" onclick="saveFastAgentSettings()">💾 Αποθήκευση Fast Agent</button>
-          </div>
-        </div>
-        <p id="fast-save-msg" style="font-size: 12px; color: var(--success); margin-top: 10px; display: none;">✅ Οι ρυθμίσεις του Fast Agent αποθηκεύτηκαν επιτυχώς!</p>
-      </div>
-    </div>
-
-    <!-- SECTION: TTS VOICE OUTPUT SETTINGS -->
-    <div style="margin-bottom: 24px;">
-      <div class="section-title">
-        <span>🔊 Ρυθμίσεις Φωνητικών Απαντήσεων (TTS Engine &amp; Voice)</span>
-        <span style="font-size: 12px; font-weight: normal; color: var(--text-muted);">Επιλέξτε τη μηχανή Text-to-Speech και τη φωνή για τις εκφωνήσεις του Heavy Agent</span>
-      </div>
-      <div class="card">
-        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; align-items: end;">
-          <div>
-            <label style="display: block; font-size: 13px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">Μηχανή Text-to-Speech (TTS Engine):</label>
-            <select id="tts-engine-select" class="input-field" style="margin: 0;" onchange="onTtsEngineChange()">
-              <option value="tts.google_cloud">Google Cloud TTS (Chirp3 HD &amp; WaveNet)</option>
-              <option value="tts.edge_tts_2">Microsoft Edge TTS (Nestoras &amp; Athina Neural)</option>
-              <option value="tts.openai_tts_openai">OpenAI TTS (Nova, Alloy, Onyx, Shimmer)</option>
-              <option value="tts.piper">Piper Local TTS (Offline Wyoming)</option>
-              <option value="tts.google_ai_tts">Google AI TTS (Gemini Speech)</option>
-            </select>
-          </div>
-          <div>
-            <label style="display: block; font-size: 13px; font-weight: 600; color: var(--text-muted); margin-bottom: 6px;">Φωνή (Dynamic Voice Dropdown):</label>
-            <select id="tts-voice-select" class="input-field" style="margin: 0;" onchange="onTtsVoiceChange()">
-              <!-- Dynamically populated based on selected TTS engine -->
-            </select>
-            <input type="text" id="tts-voice-custom" class="input-field" style="margin-top: 6px; display: none;" placeholder="Πληκτρολογήστε προσαρμοσμένο όνομα φωνής (custom voice)">
-          </div>
-          <div>
-            <button class="btn btn-primary" style="width: 100%; height: 42px;" onclick="saveTtsSettings()">💾 Αποθήκευση Ρυθμίσεων TTS</button>
-          </div>
-        </div>
-        <p id="tts-save-msg" style="font-size: 12px; color: var(--success); margin-top: 10px; display: none;">✅ Οι ρυθμίσεις TTS αποθηκεύτηκαν επιτυχώς!</p>
-      </div>
-    </div>
-
-    <!-- Recent Tasks Section -->
-    <div class="tasks-section">
+    <div id="action-log-card" class="card" style="display: none; margin-bottom: 18px;">
       <div class="card-title">
-        <span>📋 Πρόσφατες Βαριές Εργασίες (Heavy Tasks)</span>
-        <button class="btn btn-outline" style="font-size: 12px; padding: 4px 10px;" onclick="fetchStatus()">Ανανέωση</button>
+        <span id="action-log-title">Κατάσταση Ενημέρωσης</span>
+        <button class="btn btn-outline btn-sm" onclick="document.getElementById('action-log-card').style.display='none'">Κλείσιμο</button>
       </div>
-      <div id="tasks-list">
-        <p style="color: var(--text-muted); font-size: 14px;">Δεν υπάρχουν πρόσφατες εργασίες.</p>
+      <div id="action-log-body" class="log-box"></div>
+    </div>
+
+    <!-- CLI CARDS -->
+    <div class="section-title">
+      <span>🔌 Hosted AI CLIs (Εκδόσεις &amp; Συνδέσεις)</span>
+      <span style="font-size: 12px; font-weight: normal; color: var(--text-muted);">Ingress-safe σύνδεση: ανοίξτε το link σε νέα καρτέλα ή αντιγράψτε το URL</span>
+    </div>
+
+    <div class="grid-3">
+      <!-- CODEX CLI -->
+      <div class="card" id="card-codex">
+        <div class="card-title">
+          <span>⚙️ OpenAI Codex CLI</span>
+          <span id="codex-badge" class="badge badge-warning">Έλεγχος...</span>
+        </div>
+        <div class="cli-meta">
+          <span>Έκδοση: <strong id="codex-ver">—</strong></span>
+          <span id="codex-src" class="badge badge-info">—</span>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button id="btn-codex-start" class="btn btn-warning btn-sm" onclick="startAuth('codex')">🔑 Σύνδεση</button>
+          <button class="btn btn-outline btn-sm" onclick="testCli('codex')">🧪 Test</button>
+          <button class="btn btn-danger-outline btn-sm" onclick="logoutCli('codex')">Αποσύνδεση</button>
+        </div>
+        <div id="codex-pending" class="cli-auth-box" style="display: none;">
+          <div style="font-size: 12px; color: var(--warning); font-weight: 600;">OpenAI Device Auth:</div>
+          <div id="codex-code" class="code-display">----</div>
+          <div id="codex-url-box" class="url-box">https://auth.openai.com/codex/device</div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+            <a id="codex-link" href="https://auth.openai.com/codex/device" target="_blank" rel="noopener noreferrer" class="btn btn-warning btn-sm" style="flex: 1;">🚀 Άνοιγμα</a>
+            <button class="btn btn-outline btn-sm" onclick="copyText(currentAuthUrls.codex || 'https://auth.openai.com/codex/device', 'URL')">📋 Αντιγραφή URL</button>
+            <button class="btn btn-outline btn-sm" onclick="copyText(currentCodexCode, 'Κωδικός')">📋 Κωδικός</button>
+          </div>
+          <div style="margin-top: 6px; font-size: 11px; color: var(--text-muted); display: flex; justify-content: space-between;">
+            <span>Υπολειπόμενος χρόνος:</span>
+            <span id="codex-timer" style="font-family: monospace; color: #fbbf24;">15:00</span>
+          </div>
+        </div>
+        <details style="margin-top: 10px; font-size: 12px; color: var(--text-muted);">
+          <summary style="cursor: pointer;">Ή εισαγωγή OpenAI API Key</summary>
+          <input id="codex-token-input" type="password" class="input-field" placeholder="sk-...">
+          <button class="btn btn-outline btn-sm" style="width: 100%;" onclick="submitToken('codex')">Αποθήκευση Key</button>
+        </details>
+        <div id="codex-err" class="err-box" style="display: none;"></div>
       </div>
+
+      <!-- GOOGLE GEMINI CLI -->
+      <div class="card" id="card-gemini">
+        <div class="card-title">
+          <span>🌐 Google Gemini CLI</span>
+          <span id="gemini-badge" class="badge badge-warning">Έλεγχος...</span>
+        </div>
+        <div class="cli-meta">
+          <span>Έκδοση: <strong id="gemini-ver">—</strong></span>
+          <span id="gemini-src" class="badge badge-info">—</span>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button id="btn-gemini-start" class="btn btn-primary btn-sm" onclick="startAuth('gemini')">🔑 Σύνδεση με Google</button>
+          <button class="btn btn-outline btn-sm" onclick="testCli('gemini')">🧪 Test</button>
+          <button class="btn btn-danger-outline btn-sm" onclick="logoutCli('gemini')">Αποσύνδεση</button>
+        </div>
+        <div id="gemini-pending" class="cli-auth-box" style="display: none;">
+          <div style="font-size: 12px; color: #60a5fa; font-weight: 600;">Google OAuth Σύνδεση:</div>
+          <div id="gemini-url-box" class="url-box">Αναμονή συνδέσμου...</div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px;">
+            <a id="gemini-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-primary btn-sm" style="flex: 1;">🚀 Άνοιγμα Google</a>
+            <button class="btn btn-outline btn-sm" onclick="copyText(currentAuthUrls.gemini, 'Google URL')">📋 Αντιγραφή URL</button>
+          </div>
+          <input id="gemini-code-input" type="text" class="input-field" placeholder="Επικολλήστε code ή callback URL">
+          <button class="btn btn-success btn-sm" style="width: 100%;" onclick="submitCode('gemini')">✅ Υποβολή Κωδικού</button>
+          <div style="margin-top: 6px; font-size: 11px; color: var(--text-muted); display: flex; justify-content: space-between;">
+            <span>Υπολειπόμενος χρόνος:</span>
+            <span id="gemini-timer" style="font-family: monospace; color: #fbbf24;">05:00</span>
+          </div>
+        </div>
+        <details style="margin-top: 10px; font-size: 12px; color: var(--text-muted);">
+          <summary style="cursor: pointer;">Ή εισαγωγή Gemini API Key</summary>
+          <input id="gemini-token-input" type="password" class="input-field" placeholder="AIza...">
+          <button class="btn btn-outline btn-sm" style="width: 100%;" onclick="submitToken('gemini')">Αποθήκευση Key</button>
+        </details>
+        <div id="gemini-err" class="err-box" style="display: none;"></div>
+      </div>
+
+      <!-- ANTHROPIC CLAUDE CLI -->
+      <div class="card" id="card-claude">
+        <div class="card-title">
+          <span>🟣 Anthropic Claude CLI</span>
+          <span id="claude-badge" class="badge badge-warning">Έλεγχος...</span>
+        </div>
+        <div class="cli-meta">
+          <span>Έκδοση: <strong id="claude-ver">—</strong></span>
+          <span id="claude-src" class="badge badge-info">—</span>
+        </div>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button id="btn-claude-start" class="btn btn-purple btn-sm" onclick="startAuth('claude')">🔑 Σύνδεση Claude</button>
+          <button class="btn btn-outline btn-sm" onclick="testCli('claude')">🧪 Test</button>
+          <button class="btn btn-danger-outline btn-sm" onclick="logoutCli('claude')">Αποσύνδεση</button>
+        </div>
+        <div id="claude-pending" class="cli-auth-box" style="display: none;">
+          <div style="font-size: 12px; color: #c4b5fd; font-weight: 600;">Claude OAuth / Setup-Token:</div>
+          <div id="claude-url-box" class="url-box">Αναμονή συνδέσμου...</div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px;">
+            <a id="claude-link" href="#" target="_blank" rel="noopener noreferrer" class="btn btn-purple btn-sm" style="flex: 1;">🚀 Άνοιγμα Claude</a>
+            <button class="btn btn-outline btn-sm" onclick="copyText(currentAuthUrls.claude, 'Claude URL')">📋 Αντιγραφή URL</button>
+          </div>
+          <input id="claude-code-input" type="text" class="input-field" placeholder="Επικολλήστε code ή callback URL">
+          <button class="btn btn-success btn-sm" style="width: 100%;" onclick="submitCode('claude')">✅ Υποβολή Κωδικού</button>
+          <div style="margin-top: 6px; font-size: 11px; color: var(--text-muted); display: flex; justify-content: space-between;">
+            <span>Υπολειπόμενος χρόνος:</span>
+            <span id="claude-timer" style="font-family: monospace; color: #fbbf24;">05:00</span>
+          </div>
+        </div>
+        <details style="margin-top: 10px; font-size: 12px; color: var(--text-muted);">
+          <summary style="cursor: pointer;">Ή επικόλληση Token / API Key</summary>
+          <input id="claude-token-input" type="password" class="input-field" placeholder="sk-ant-oat01-... ή sk-ant-api03-...">
+          <button class="btn btn-outline btn-sm" style="width: 100%;" onclick="submitToken('claude')">Αποθήκευση Token</button>
+        </details>
+        <div id="claude-err" class="err-box" style="display: none;"></div>
+      </div>
+    </div>
+
+    <!-- GATEWAY ROUTING & TOKEN BUDGET -->
+    <div class="section-title">
+      <span>🧭 Δρομολόγηση Gateway &amp; Κατάλογος Μοντέλων</span>
+      <span id="models-updated-label" style="font-size: 12px; font-weight: normal; color: var(--text-muted);">Φόρτωση μοντέλων...</span>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title"><span>⚡ Προεπιλογή Gateway (/v1/chat/completions)</span></div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted);">Provider:</label>
+            <select id="gw-provider" class="input-field" onchange="populateModelsFor('gw-provider', 'gw-model')"></select>
+          </div>
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted);">Model:</label>
+            <select id="gw-model" class="input-field"></select>
+          </div>
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted);">Thinking / Effort:</label>
+            <select id="gw-thinking" class="input-field">
+              <option value="none">none</option>
+              <option value="low">low</option>
+              <option value="medium">medium</option>
+              <option value="high">high</option>
+              <option value="xhigh">xhigh</option>
+            </select>
+          </div>
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted);">Daily Token Budget:</label>
+            <input id="gw-budget" type="number" class="input-field" min="1000" step="5000">
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-top: 6px;">
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted);">Optimizer Provider:</label>
+            <select id="opt-provider" class="input-field" onchange="populateModelsFor('opt-provider', 'opt-model', true)"></select>
+          </div>
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted);">Optimizer Model:</label>
+            <select id="opt-model" class="input-field"></select>
+          </div>
+          <div>
+            <label style="font-size: 12px; color: var(--text-muted);">Optimizer Thinking:</label>
+            <select id="opt-thinking" class="input-field">
+              <option value="none">none</option>
+              <option value="low">low</option>
+              <option value="medium">medium</option>
+              <option value="high">high</option>
+            </select>
+          </div>
+        </div>
+        <button class="btn btn-primary" style="width: 100%; margin-top: 8px;" onclick="saveGatewaySettings()">💾 Αποθήκευση Ρυθμίσεων Gateway</button>
+        <div id="gw-save-msg" style="display: none; color: var(--success); font-size: 12px; margin-top: 8px;">✅ Αποθηκεύτηκε επιτυχώς!</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>📊 Minimal-Token Telemetry &amp; Budget</span>
+          <span id="budget-pct-badge" class="badge badge-success">0%</span>
+        </div>
+        <div class="progress-bar"><div id="budget-bar" class="progress-fill" style="width: 0%;"></div></div>
+        <div class="cli-meta">
+          <span>Σημερινά Tokens: <strong id="usage-tokens">0</strong></span>
+          <span>Όριο: <strong id="usage-limit">250000</strong></span>
+        </div>
+        <div class="cli-meta">
+          <span>Αιτήματα Optimizer (/decide + /review):</span>
+          <strong id="usage-opt-calls">0</strong>
+        </div>
+        <div class="cli-meta">
+          <span>Εκτελέσεις CLIs (/api/v1/cli/run):</span>
+          <strong id="usage-cli-calls">0</strong>
+        </div>
+        <div style="margin-top: 12px; font-size: 12px; color: var(--text-muted);">
+          <strong>Ενεργά Endpoints:</strong><br>
+          <code>POST /v1/chat/completions</code> · <code>POST /api/v1/cli/run</code><br>
+          <code>POST /api/v1/optimize/decide</code> · <code>POST /api/v1/optimize/review</code>
+        </div>
+      </div>
+    </div>
+
+    <!-- RECENT REQUESTS -->
+    <div class="section-title">
+      <span>📋 Πρόσφατες Εκτελέσεις Gateway / Optimizer / CLI</span>
+      <button class="btn btn-outline btn-sm" onclick="fetchStatus()">Ανανέωση</button>
+    </div>
+    <div class="card" id="recent-list">
+      <p style="font-size: 13px; color: var(--text-muted);">Καμία πρόσφατη εκτέλεση ακόμη.</p>
     </div>
   </div>
 
-  <div id="toast" class="copy-toast">Ο κωδικός αντιγράφηκε!</div>
+  <div id="toast" class="toast">OK</div>
 
   <script>
+    let modelsCatalog = { providers: {} };
+    let settingsLoaded = false;
     let currentCodexCode = "";
-    let codexRemainingSec = 0;
-    let agyRemainingSec = 0;
-    let ttsLoaded = false;
-    let fastAgentLoaded = false;
+    let currentAuthUrls = { codex: "", gemini: "", claude: "" };
+    let timers = { codex: 0, gemini: 0, claude: 0 };
+
+    const PROVIDERS = [
+      { id: "gemini_api", name: "Google Gemini API" },
+      { id: "openai_api", name: "OpenAI API" },
+      { id: "anthropic_api", name: "Anthropic Claude API" },
+      { id: "codex_cli", name: "OpenAI Codex CLI" },
+      { id: "claude_cli", name: "Anthropic Claude CLI" },
+      { id: "gemini_cli", name: "Google Gemini CLI" }
+    ];
+
+    function initProviderSelects() {
+      const gw = document.getElementById("gw-provider");
+      const opt = document.getElementById("opt-provider");
+      gw.innerHTML = PROVIDERS.map(p => `<option value="${p.id}">${p.name}</option>`).join("");
+      opt.innerHTML = `<option value="auto">Auto (Ελάχιστο Κόστος / Διαθέσιμο)</option>` +
+        PROVIDERS.map(p => `<option value="${p.id}">${p.name}</option>`).join("");
+    }
+
+    function populateModelsFor(provSelId, modelSelId, allowAuto = false, selectedModel = "") {
+      const prov = document.getElementById(provSelId).value;
+      const sel = document.getElementById(modelSelId);
+      const list = (modelsCatalog.providers && modelsCatalog.providers[prov]) || [];
+      let html = allowAuto ? `<option value="auto">auto (Προτεινόμενο)</option>` : "";
+      html += list.map(m => `<option value="${m.id}">${m.name || m.id}</option>`).join("");
+      if (!html) html = `<option value="auto">auto</option>`;
+      sel.innerHTML = html;
+      if (selectedModel) {
+        const has = Array.from(sel.options).some(o => o.value === selectedModel);
+        if (!has) {
+          const extra = document.createElement("option");
+          extra.value = selectedModel;
+          extra.textContent = selectedModel;
+          sel.appendChild(extra);
+        }
+        sel.value = selectedModel;
+      }
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function copyText(txt, label = "Κείμενο") {
+      if (!txt) return;
+      navigator.clipboard.writeText(txt).then(() => showToast(`${label} αντιγράφηκε!`));
+    }
+
+    function fmtTimer(sec) {
+      const m = Math.floor(sec / 60).toString().padStart(2, "0");
+      const s = (sec % 60).toString().padStart(2, "0");
+      return `${m}:${s}`;
+    }
+
+    function renderCliCard(name, info) {
+      const badge = document.getElementById(`${name}-badge`);
+      const ver = document.getElementById(`${name}-ver`);
+      const src = document.getElementById(`${name}-src`);
+      const pendingBox = document.getElementById(`${name}-pending`);
+      const errBox = document.getElementById(`${name}-err`);
+
+      ver.textContent = info.installed ? (info.version || "installed") : "Μη εγκατεστημένο";
+      src.textContent = info.source || "missing";
+
+      if (!info.available) {
+        badge.className = "badge badge-error";
+        badge.textContent = "Λείπει Binary";
+      } else if (info.auth_state === "pending") {
+        badge.className = "badge badge-warning";
+        badge.textContent = "Εκκρεμεί Login";
+      } else if (info.authenticated) {
+        badge.className = "badge badge-success";
+        badge.textContent = "Συνδεδεμένο";
+      } else if (info.auth_state === "expired") {
+        badge.className = "badge badge-warning";
+        badge.textContent = "Έληξε";
+      } else if (info.auth_state === "error") {
+        badge.className = "badge badge-error";
+        badge.textContent = "Σφάλμα";
+      } else {
+        badge.className = "badge badge-error";
+        badge.textContent = "Μη Συνδεδεμένο";
+      }
+
+      if (info.auth_state === "pending") {
+        pendingBox.style.display = "block";
+        timers[name] = info.remaining_seconds || 0;
+        const timerEl = document.getElementById(`${name}-timer`);
+        if (timerEl) timerEl.textContent = fmtTimer(timers[name]);
+
+        currentAuthUrls[name] = info.auth_url || "";
+        const urlBox = document.getElementById(`${name}-url-box`);
+        const link = document.getElementById(`${name}-link`);
+        if (urlBox) urlBox.textContent = info.auth_url || "Δημιουργία συνδέσμου... περιμένετε 2-3 δευτ.";
+        if (link && info.auth_url) link.href = info.auth_url;
+        if (name === "codex") {
+          currentCodexCode = info.device_code || "";
+          document.getElementById("codex-code").textContent = info.device_code || "----";
+        }
+      } else {
+        pendingBox.style.display = "none";
+      }
+
+      if (info.last_error) {
+        errBox.style.display = "block";
+        errBox.textContent = info.last_error;
+      } else {
+        errBox.style.display = "none";
+      }
+    }
+
+    async function fetchModels() {
+      try {
+        const res = await fetch("api/models");
+        if (!res.ok) return;
+        modelsCatalog = await res.json();
+        const upd = modelsCatalog.updated_at ? modelsCatalog.updated_at.slice(0, 19).replace("T", " ") + " UTC" : "Curated 2026 Default";
+        const srcText = Object.entries(modelsCatalog.sources || {}).map(([k, v]) => `${k}: ${v}`).join(" · ");
+        document.getElementById("models-updated-label").textContent = `Τελ. ενημέρωση: ${upd}${srcText ? " (" + srcText + ")" : ""}`;
+      } catch (e) { console.error(e); }
+    }
 
     async function fetchStatus() {
       if (document.hidden) return;
@@ -317,482 +448,195 @@ def get_dashboard_html() -> str:
         const res = await fetch("api/status");
         if (!res.ok) return;
         const data = await res.json();
-
-        // Fast Agent Settings UI prefill
-        if (data.fast_agent && !fastAgentLoaded) {
-          if (data.fast_agent.engine) document.getElementById("fast-engine-select").value = data.fast_agent.engine;
-          populateFastModels(data.fast_agent.engine || "gemini_api", data.fast_agent.model || "");
-          if (data.fast_agent.thinking) document.getElementById("fast-thinking-select").value = data.fast_agent.thinking;
-          fastAgentLoaded = true;
+        if (data.clis) {
+          ["codex", "gemini", "claude"].forEach(name => {
+            if (data.clis[name]) renderCliCard(name, data.clis[name]);
+          });
         }
-
-        // TTS Settings UI prefill
-        if (data.tts && !ttsLoaded) {
-          if (data.tts.engine) document.getElementById("tts-engine-select").value = data.tts.engine;
-          populateVoices(data.tts.engine || "tts.google_cloud", data.tts.voice || "");
-          ttsLoaded = true;
+        if (data.gateway && !settingsLoaded) {
+          document.getElementById("gw-provider").value = data.gateway.default_provider || "gemini_api";
+          populateModelsFor("gw-provider", "gw-model", false, data.gateway.default_model || "");
+          document.getElementById("gw-thinking").value = data.gateway.default_thinking || "low";
+          document.getElementById("gw-budget").value = data.gateway.daily_token_budget || 250000;
+          document.getElementById("opt-provider").value = data.gateway.optimizer_provider || "auto";
+          populateModelsFor("opt-provider", "opt-model", true, data.gateway.optimizer_model || "auto");
+          document.getElementById("opt-thinking").value = data.gateway.optimizer_thinking || "low";
+          settingsLoaded = true;
         }
-
-        // Fast Agent UI
-        document.getElementById("fast-engine").textContent = data.fast_agent.engine;
-        document.getElementById("fast-model").textContent = data.fast_agent.model;
-
-        // 1. Codex CLI UI
-        const codex = data.heavy_agent.codex || {};
-        const codexBadge = document.getElementById("codex-badge");
-        const codexDesc = document.getElementById("codex-desc");
-        const codexPendingBox = document.getElementById("codex-pending-box");
-        const codexCodeDisplay = document.getElementById("codex-code-display");
-        const codexAuthLink = document.getElementById("codex-auth-link");
-
-        if (codex.auth_state === "pending" || (codex.auth_pending && codex.device_code)) {
-          codexBadge.className = "badge badge-warning";
-          codexBadge.textContent = "Εκκρεμεί Έγκριση";
-          codexDesc.textContent = "Απαιτείται έγκριση μέσω OpenAI Device Auth. Εισάγετε τον κωδικό παρακάτω:";
-          codexPendingBox.style.display = "block";
-          codexCodeDisplay.textContent = codex.device_code || "----";
-          currentCodexCode = codex.device_code;
-          if (codex.auth_url) codexAuthLink.href = codex.auth_url;
-          codexRemainingSec = codex.remaining_seconds || 0;
-          updateCodexTimerDisplay();
-        } else if (codex.auth_state === "expired") {
-          codexBadge.className = "badge badge-warning";
-          codexBadge.textContent = "Κωδικός Έληξε";
-          codexDesc.textContent = "⚠️ Ο προηγούμενος κωδικός έληξε (15 λεπτά). Πατήστε το κουμπί για νέο κωδικό.";
-          codexPendingBox.style.display = "none";
-        } else if (codex.authenticated || codex.auth_state === "authenticated") {
-          codexBadge.className = "badge badge-success";
-          codexBadge.textContent = "Συνδεδεμένο";
-          codexDesc.textContent = "✅ Συνδεδεμένο επιτυχώς με OpenAI ChatGPT (gpt-5.6-sol).";
-          codexPendingBox.style.display = "none";
-        } else {
-          codexBadge.className = "badge badge-error";
-          codexBadge.textContent = "Μη Συνδεδεμένο";
-          codexDesc.textContent = "Αποσυνδεδεμένο. Πατήστε το κουμπί για έναρξη διαδικασίας σύνδεσης.";
-          codexPendingBox.style.display = "none";
+        if (data.usage_today) {
+          const u = data.usage_today;
+          const total = u.total_tokens || 0;
+          const limit = (data.gateway && data.gateway.daily_token_budget) || 250000;
+          const pct = Math.min(100, Math.round((total / Math.max(1, limit)) * 100));
+          document.getElementById("usage-tokens").textContent = total.toLocaleString();
+          document.getElementById("usage-limit").textContent = limit.toLocaleString();
+          document.getElementById("usage-opt-calls").textContent = u.optimize_calls || 0;
+          document.getElementById("usage-cli-calls").textContent = u.cli_calls || 0;
+          document.getElementById("budget-bar").style.width = `${pct}%`;
+          const bBadge = document.getElementById("budget-pct-badge");
+          bBadge.textContent = `${pct}%`;
+          bBadge.className = `badge ${pct >= 90 ? "badge-error" : (pct >= 70 ? "badge-warning" : "badge-success")}`;
         }
-
-        // 2. Antigravity CLI UI
-        const agy = data.heavy_agent.antigravity || {};
-        const agyBadge = document.getElementById("agy-badge");
-        const agyDesc = document.getElementById("agy-desc");
-        const agyPendingBox = document.getElementById("agy-pending-box");
-        const agyAuthLink = document.getElementById("agy-auth-link");
-
-        if (agy.auth_state === "pending") {
-          agyBadge.className = "badge badge-warning";
-          agyBadge.textContent = "Εκκρεμεί Σύνδεση";
-          agyPendingBox.style.display = "block";
-          if (agy.auth_url) {
-            agyDesc.textContent = "Απαιτείται σύνδεση Google. Ανοίξτε τη σελίδα έγκρισης και επικολλήστε τον κωδικό:";
-            agyAuthLink.href = agy.auth_url;
-            agyAuthLink.style.display = "inline-block";
-          } else {
-            agyDesc.textContent = "⏳ Δημιουργία συνδέσμου Google OAuth... Παρακαλώ περιμένετε 2 δευτερόλεπτα.";
-            agyAuthLink.style.display = "none";
-          }
-          agyRemainingSec = agy.remaining_seconds || 65;
-          updateAgyTimerDisplay();
-          const btnAgy = document.getElementById("btn-agy-trigger");
-          if (btnAgy) {
-            btnAgy.className = "btn btn-outline";
-            btnAgy.textContent = "🔄 Επανεκκίνηση Συνεδρίας";
-          }
-        } else if (agy.auth_state === "expired") {
-          agyBadge.className = "badge badge-warning";
-          agyBadge.textContent = "Σύνδεση Έληξε";
-          agyDesc.textContent = "⚠️ Η προηγούμενη σύνδεση έληξε (όριο 60 δευτερολέπτων). Πατήστε το παρακάτω κουμπί για άμεση έναρξη νέας σύνδεσης:";
-          agyPendingBox.style.display = "none";
-          const btnAgy = document.getElementById("btn-agy-trigger");
-          if (btnAgy) {
-            btnAgy.className = "btn btn-warning";
-            btnAgy.textContent = "🔄 Έναρξη Νέας Σύνδεσης Google";
-          }
-        } else if (agy.authenticated || agy.auth_state === "authenticated") {
-          agyBadge.className = "badge badge-success";
-          agyBadge.textContent = "Συνδεδεμένο";
-          agyDesc.textContent = "✅ Συνδεδεμένο επιτυχώς με Google Account (Gemini 3.8 / Pro).";
-          agyPendingBox.style.display = "none";
-          const btnAgy = document.getElementById("btn-agy-trigger");
-          if (btnAgy) {
-            btnAgy.className = "btn btn-outline";
-            btnAgy.textContent = "🔑 Επανασύνδεση με Google";
-          }
-        } else {
-          agyBadge.className = "badge badge-error";
-          agyBadge.textContent = "Μη Συνδεδεμένο";
-          agyDesc.textContent = "Αποσυνδεδεμένο. Πατήστε το κουμπί για έναρξη διαδικασίας σύνδεσης με Google.";
-          agyPendingBox.style.display = "none";
-          const btnAgy = document.getElementById("btn-agy-trigger");
-          if (btnAgy) {
-            btnAgy.className = "btn btn-primary";
-            btnAgy.textContent = "🔑 Σύνδεση με Google";
-          }
-        }
-
-        // Recent Tasks
-        const tasksList = document.getElementById("tasks-list");
-        if (data.recent_tasks && data.recent_tasks.length > 0) {
-          tasksList.innerHTML = data.recent_tasks.map(t => `
-            <div class="task-item">
-              <div class="task-header">
-                <span>${t.timestamp || ""}</span>
-                <span class="badge ${t.status === 'completed' ? 'badge-success' : 'badge-warning'}">${t.status} (${t.duration || 0}s)</span>
+        const recEl = document.getElementById("recent-list");
+        if (data.recent_requests && data.recent_requests.length) {
+          recEl.innerHTML = data.recent_requests.map(r => `
+            <div class="req-item">
+              <div style="display:flex;justify-content:space-between;color:var(--text-muted);font-size:12px;">
+                <span>${r.ts || ""} · <strong>${r.kind || ""}</strong> (${r.provider || ""}/${r.model || ""})</span>
+                <span>${r.tokens || 0} tok · ${r.duration_sec || 0}s</span>
               </div>
-              <div class="task-text">${t.task || ""}</div>
-              ${t.spoken ? `<div class="task-response"><strong>Εκφώνηση:</strong> ${t.spoken}</div>` : ""}
+              <div style="margin-top:4px;color:#e2e8f0;">${r.summary || ""}</div>
             </div>
           `).join("");
         }
-      } catch (e) {
-        console.error("fetchStatus error:", e);
-      }
+      } catch (e) { console.error(e); }
     }
 
-    function updateCodexTimerDisplay() {
-      const mins = Math.floor(codexRemainingSec / 60).toString().padStart(2, '0');
-      const secs = (codexRemainingSec % 60).toString().padStart(2, '0');
-      const el = document.getElementById("codex-timer");
-      if (el) el.textContent = `${mins}:${secs}`;
-    }
-
-    function updateAgyTimerDisplay() {
-      const mins = Math.floor(agyRemainingSec / 60).toString().padStart(2, '0');
-      const secs = (agyRemainingSec % 60).toString().padStart(2, '0');
-      const el = document.getElementById("agy-timer");
-      if (el) el.textContent = `${mins}:${secs}`;
-    }
-
-    function copyCodexCode() {
-      if (!currentCodexCode) return;
-      navigator.clipboard.writeText(currentCodexCode).then(() => {
-        showToast("Ο κωδικός Codex αντιγράφηκε!");
-      });
-    }
-
-    function showToast(msg) {
-      const toast = document.getElementById("toast");
-      toast.textContent = msg;
-      toast.className = "copy-toast show";
-      setTimeout(() => { toast.className = "copy-toast"; }, 2500);
-    }
-
-    async function triggerCodexAuth() {
+    async function startAuth(cli) {
+      const btn = document.getElementById(`btn-${cli}-start`);
+      if (btn) btn.disabled = true;
       try {
-        const btn = document.getElementById("btn-codex-trigger");
-        if (btn) { btn.disabled = true; btn.textContent = "⏳ Παραγωγή..."; }
-        await fetch("api/auth/codex/start", { method: "POST" });
-        await fetchStatus();
-      } catch (e) {
-        alert("Σφάλμα έναρξης σύνδεσης Codex: " + e);
-      } finally {
-        const btn = document.getElementById("btn-codex-trigger");
-        if (btn) { btn.disabled = false; btn.textContent = "🔑 Σύνδεση / Νέος Κωδικός"; }
-      }
-    }
-
-    async function triggerAgyAuth() {
-      try {
-        const btn = document.getElementById("btn-agy-trigger");
-        if (btn) { btn.disabled = true; btn.textContent = "⏳ Εκκίνηση..."; }
-        await fetch("api/auth/antigravity/start", { method: "POST" });
-        showToast("Εκκινήθηκε η σύνδεση Google Antigravity!");
+        await fetch(`api/auth/${cli}/start`, { method: "POST" });
+        showToast(`Εκκινήθηκε η σύνδεση ${cli}...`);
         for (let i = 0; i < 4; i++) {
-          await new Promise(r => setTimeout(r, 800));
+          await new Promise(r => setTimeout(r, 900));
           await fetchStatus();
         }
-      } catch (e) {
-        alert("Σφάλμα έναρξης σύνδεσης Antigravity: " + e);
       } finally {
-        const btn = document.getElementById("btn-agy-trigger");
-        if (btn) { btn.disabled = false; }
+        if (btn) btn.disabled = false;
       }
     }
 
-    async function submitAgyCode() {
-      const input = document.getElementById("agy-code-input");
-      const feedback = document.getElementById("agy-feedback");
-      const btn = document.getElementById("btn-agy-submit");
-      let codeVal = input.value.trim();
-      if (!codeVal) {
-        alert("Παρακαλώ εισάγετε τον κωδικό εξουσιοδότησης.");
-        return;
-      }
+    async function submitCode(cli) {
+      const val = document.getElementById(`${cli}-code-input`).value.trim();
+      if (!val) return alert("Εισάγετε κωδικό ή callback URL.");
+      const res = await fetch(`api/auth/${cli}/submit-code`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: val })
+      });
+      const data = await res.json();
+      showToast(data.message || data.status || "Υποβλήθηκε");
+      await fetchStatus();
+    }
 
-      // If user pasted full callback URL, extract code param
-      if (codeVal.includes("code=")) {
-        try {
-          const urlObj = new URL(codeVal);
-          const extracted = urlObj.searchParams.get("code");
-          if (extracted) codeVal = extracted;
-        } catch (e) {
-          const match = codeVal.match(/[?&]code=([^&]+)/);
-          if (match) codeVal = decodeURIComponent(match[1]);
-        }
-      }
+    async function submitToken(cli) {
+      const el = document.getElementById(`${cli}-token-input`);
+      const val = el ? el.value.trim() : "";
+      if (!val) return alert("Εισάγετε κλειδί/token.");
+      const res = await fetch(`api/auth/${cli}/set-token`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token: val })
+      });
+      const data = await res.json();
+      if (el) el.value = "";
+      showToast(data.message || "Αποθηκεύτηκε");
+      await fetchStatus();
+    }
 
+    async function logoutCli(cli) {
+      await fetch(`api/auth/${cli}/logout`, { method: "POST" });
+      showToast(`Αποσυνδέθηκε το ${cli}`);
+      await fetchStatus();
+    }
+
+    async function testCli(cli) {
+      const card = document.getElementById("action-log-card");
+      const title = document.getElementById("action-log-title");
+      const body = document.getElementById("action-log-body");
+      card.style.display = "block";
+      title.textContent = `🧪 Δοκιμή ${cli.toUpperCase()} CLI`;
+      body.textContent = "Εκτέλεση smoke test...";
+      const res = await fetch("api/cli/test", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ cli })
+      });
+      const data = await res.json();
+      body.textContent = JSON.stringify(data, null, 2);
+      await fetchStatus();
+    }
+
+    async function upgradeAllCLIs() {
+      const btn = document.getElementById("btn-upgrade-clis");
+      const card = document.getElementById("action-log-card");
+      const title = document.getElementById("action-log-title");
+      const body = document.getElementById("action-log-body");
+      btn.disabled = true;
+      btn.textContent = "⏳ Αναβάθμιση CLIs...";
+      card.style.display = "block";
+      title.textContent = "⬆️ Αναβάθμιση Codex, Claude & Gemini CLIs (/data/cli)";
+      body.textContent = "Εκτελείται npm install -g --prefix /data/cli ... Παρακαλώ περιμένετε 30-90 δευτερόλεπτα.";
       try {
-        btn.disabled = true;
-        btn.textContent = "⏳ Επιβεβαίωση...";
-        feedback.style.color = "var(--text-muted)";
-        feedback.textContent = "Υποβολή κωδικού και έλεγχος σύνδεσης...";
-
-        const res = await fetch("api/auth/antigravity/submit-code", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ code: codeVal })
-        });
+        const res = await fetch("api/cli/upgrade", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
         const data = await res.json();
-        if (data.status === "success" || data.status === "authenticated") {
-          feedback.style.color = "var(--success)";
-          feedback.textContent = "🎉 Επιτυχής σύνδεση!";
-          input.value = "";
-          showToast("Το Antigravity CLI συνδέθηκε επιτυχώς!");
-          setTimeout(fetchStatus, 1500);
-        } else {
-          feedback.style.color = "var(--warning)";
-          feedback.textContent = data.message || "Ο κωδικός υποβλήθηκε. Ελέγχεται η κατάσταση...";
-          setTimeout(fetchStatus, 2000);
-        }
-      } catch (e) {
-        feedback.style.color = "var(--error)";
-        feedback.textContent = "Σφάλμα υποβολής: " + e;
+        body.textContent = `Κατάσταση: ${data.status} (${data.duration_sec || 0}s)\nΠριν: ${JSON.stringify(data.before)}\nΜετά: ${JSON.stringify(data.after)}\n\n${data.log_tail || data.message || ""}`;
+        showToast(data.status === "ok" ? "Τα CLIs αναβαθμίστηκαν!" : "Σφάλμα αναβάθμισης CLIs");
+        await fetchStatus();
       } finally {
         btn.disabled = false;
-        btn.textContent = "✅ Υποβολή Κωδικού & Ολοκλήρωση";
+        btn.textContent = "⬆️ Upgrade CLI Versions";
       }
     }
 
-    // Local countdown ticker for Codex & Antigravity
+    async function refreshModels() {
+      const btn = document.getElementById("btn-refresh-models");
+      btn.disabled = true;
+      btn.textContent = "⏳ Ενημέρωση...";
+      try {
+        const res = await fetch("api/models/refresh", { method: "POST" });
+        const data = await res.json();
+        modelsCatalog = data;
+        settingsLoaded = false;
+        await fetchModels();
+        await fetchStatus();
+        showToast("Τα μοντέλα ενημερώθηκαν!");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "🔄 Auto-Update Models";
+      }
+    }
+
+    async function saveGatewaySettings() {
+      const payload = {
+        default_provider: document.getElementById("gw-provider").value,
+        default_model: document.getElementById("gw-model").value,
+        default_thinking: document.getElementById("gw-thinking").value,
+        daily_token_budget: parseInt(document.getElementById("gw-budget").value || "250000", 10),
+        optimizer_provider: document.getElementById("opt-provider").value,
+        optimizer_model: document.getElementById("opt-model").value,
+        optimizer_thinking: document.getElementById("opt-thinking").value,
+      };
+      const res = await fetch("api/settings/gateway", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) {
+        const msg = document.getElementById("gw-save-msg");
+        msg.style.display = "block";
+        setTimeout(() => { msg.style.display = "none"; }, 3500);
+        showToast("Οι ρυθμίσεις αποθηκεύτηκαν!");
+        fetchStatus();
+      }
+    }
+
     setInterval(() => {
-      if (codexRemainingSec > 0) {
-        codexRemainingSec--;
-        updateCodexTimerDisplay();
-      }
-      if (agyRemainingSec > 0) {
-        agyRemainingSec--;
-        updateAgyTimerDisplay();
-      }
+      ["codex", "gemini", "claude"].forEach(name => {
+        if (timers[name] > 0) {
+          timers[name]--;
+          const el = document.getElementById(`${name}-timer`);
+          if (el) el.textContent = fmtTimer(timers[name]);
+        }
+      });
     }, 1000);
 
-    // Fast Agent Controls: Dynamic Models Mapping
-    const FAST_MODELS_MAP = {
-      "gemini_api": [
-        { id: "gemini-3.8-flash", name: "⚡ gemini-3.8-flash (Προτεινόμενο - Ταχύτατο)" },
-        { id: "gemini-3.1-pro", name: "🧠 gemini-3.1-pro (Προηγμένη Συλλογιστική)" },
-        { id: "gemini-2.5-flash", name: "gemini-2.5-flash (Σταθερό Flash)" },
-        { id: "gemini-2.0-flash", name: "gemini-2.0-flash (Γενικής Χρήσης)" }
-      ],
-      "openai_api": [
-        { id: "gpt-6-luna", name: "🌙 gpt-6-luna (GPT-6 Luna - Ταχύτατο & Οικονομικό για HA)" },
-        { id: "gpt-6.1-sol", name: "☀️ gpt-6.1-sol (GPT-6.1 Sol - Προηγμένη Κατανόηση & Εργαλεία)" },
-        { id: "gpt-6-astra", name: "✨ gpt-6-astra (GPT-6 Astra - Κορυφαίο Flagship & Deep Reasoning)" },
-        { id: "o3-mini", name: "🚀 o3-mini (Reasoning)" },
-        { id: "gpt-4o", name: "🌟 gpt-4o (Flagship Omni)" },
-        { id: "gpt-4o-mini", name: "⚡ gpt-4o-mini (Ελαφρύ)" }
-      ]
-    };
-
-    function onFastEngineChange() {
-      const eng = document.getElementById("fast-engine-select").value;
-      populateFastModels(eng);
-    }
-
-    function populateFastModels(engine, selectedModel = "") {
-      const modelSelect = document.getElementById("fast-model-select");
-      if (!modelSelect) return;
-      modelSelect.innerHTML = "";
-      const models = FAST_MODELS_MAP[engine] || [];
-      let found = false;
-      models.forEach(m => {
-        const opt = document.createElement("option");
-        opt.value = m.id;
-        opt.textContent = m.name;
-        if (selectedModel && m.id === selectedModel) {
-          opt.selected = true;
-          found = true;
-        }
-        modelSelect.appendChild(opt);
-      });
-      if (!found && models.length > 0) {
-        modelSelect.selectedIndex = 0;
-      }
-    }
-
-    async function saveFastAgentSettings() {
-      const engine = document.getElementById("fast-engine-select").value;
-      const model = document.getElementById("fast-model-select").value;
-      const thinking = document.getElementById("fast-thinking-select").value;
-      try {
-        const res = await fetch("api/settings/fast-agent", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ engine, model, thinking })
-        });
-        if (res.ok) {
-          const msg = document.getElementById("fast-save-msg");
-          if (msg) {
-            msg.style.display = "block";
-            setTimeout(() => { msg.style.display = "none"; }, 4000);
-          }
-          fetchStatus();
-        }
-      } catch (err) {
-        alert("Σφάλμα αποθήκευσης Fast Agent: " + err);
-      }
-    }
-
-    // TTS Controls: Dynamic Voice Mapping
-    const TTS_VOICE_MAP = {
-      "tts.google_cloud": [
-        { id: "el-GR-Chirp3-HD-Laomedeia", name: "✨ Chirp3 HD Laomedeia (Προτεινόμενη HD Φυσική)" },
-        { id: "el-GR-Chirp3-HD-Fenrir", name: "Chirp3 HD Fenrir (Ανδρική HD)" },
-        { id: "el-GR-Chirp3-HD-Puck", name: "Chirp3 HD Puck (Ανδρική HD)" },
-        { id: "el-GR-Chirp3-HD-Charon", name: "Chirp3 HD Charon (Ανδρική HD)" },
-        { id: "el-GR-Chirp3-HD-Aoede", name: "Chirp3 HD Aoede (Γυναικεία HD)" },
-        { id: "el-GR-Wavenet-A", name: "WaveNet A (Γυναικεία)" },
-        { id: "el-GR-Wavenet-B", name: "WaveNet B (Ανδρική)" },
-        { id: "el-GR-Wavenet-C", name: "WaveNet C (Γυναικεία)" },
-        { id: "el-GR-Standard-A", name: "Standard A (Γυναικεία)" },
-        { id: "el-GR-Standard-B", name: "Standard B (Ανδρική)" }
-      ],
-      "tts.edge_tts_2": [
-        { id: "el-GR-NestorasNeural", name: "✨ Νέστορας (el-GR-NestorasNeural - Ανδρική)" },
-        { id: "el-GR-AthinaNeural", name: "Αθηνά (el-GR-AthinaNeural - Γυναικεία)" }
-      ],
-      "tts.openai_tts_openai": [
-        { id: "nova", name: "✨ Nova (Προτεινόμενη Φυσική & Εκφραστική)" },
-        { id: "alloy", name: "Alloy (Ουδέτερη / Ευέλικτη)" },
-        { id: "echo", name: "Echo (Ανδρική)" },
-        { id: "fable", name: "Fable (Εκφραστική)" },
-        { id: "onyx", name: "Onyx (Βαθιά Ανδρική)" },
-        { id: "shimmer", name: "Shimmer (Καθαρή Γυναικεία)" }
-      ],
-      "tts.google_ai_tts": [
-        { id: "zephyr", name: "Zephyr (Bright)" },
-        { id: "puck", name: "Puck (Upbeat)" },
-        { id: "charon", name: "Charon (Informative)" },
-        { id: "kore", name: "Kore (Firm)" },
-        { id: "fenrir", name: "Fenrir (Excitable)" },
-        { id: "leda", name: "Leda (Youthful)" },
-        { id: "orus", name: "Orus (Firm)" },
-        { id: "aoede", name: "Aoede (Breezy)" },
-        { id: "callirrhoe", name: "Callirrhoe (Easy-going)" },
-        { id: "autonoe", name: "Autonoe (Bright)" },
-        { id: "enceladus", name: "Enceladus (Breathy)" },
-        { id: "iapetus", name: "Iapetus (Clear)" },
-        { id: "umbriel", name: "Umbriel (Easy-going)" },
-        { id: "algieba", name: "Algieba (Smooth)" },
-        { id: "despina", name: "Despina (Smooth)" },
-        { id: "erinome", name: "Erinome (Clear)" },
-        { id: "algenib", name: "Algenib (Gravelly)" },
-        { id: "rasalgethi", name: "Rasalgethi (Informative)" },
-        { id: "laomedeia", name: "Laomedeia (Upbeat)" },
-        { id: "achernar", name: "Achernar (Soft)" },
-        { id: "alnilam", name: "Alnilam (Firm)" },
-        { id: "schedar", name: "Schedar (Even)" },
-        { id: "gacrux", name: "Gacrux (Mature)" },
-        { id: "pulcherrima", name: "Pulcherrima (Forward)" },
-        { id: "achird", name: "Achird (Friendly)" },
-        { id: "zubenelgenubi", name: "Zubenelgenubi (Casual)" },
-        { id: "vindemiatrix", name: "Vindemiatrix (Gentle)" },
-        { id: "sadachbia", name: "Sadachbia (Lively)" },
-        { id: "sadaltager", name: "Sadaltager (Knowledgeable)" },
-        { id: "sulafat", name: "Sulafat (Warm)" }
-      ],
-      "tts.piper": [
-        { id: "el_GR-rapunzelina-low", name: "Ραπουνζελίνα Low (Offline)" },
-        { id: "el_GR-rapunzelina-medium", name: "Ραπουνζελίνα Medium (Offline)" },
-        { id: "en_US-amy-low", name: "Amy (en_US-amy-low)" },
-        { id: "en_US-lessac-medium", name: "Lessac (en_US-lessac-medium)" }
-      ]
-    };
-
-    function populateVoices(engine, selectedVoice = "") {
-      const voiceSelect = document.getElementById("tts-voice-select");
-      const customInput = document.getElementById("tts-voice-custom");
-      voiceSelect.innerHTML = "";
-
-      const voices = TTS_VOICE_MAP[engine] || [];
-      let found = false;
-
-      voices.forEach(v => {
-        const opt = document.createElement("option");
-        opt.value = v.id;
-        opt.textContent = v.name;
-        if (selectedVoice && (v.id === selectedVoice.toLowerCase() || v.name === selectedVoice || v.id === selectedVoice.split(' ')[0].toLowerCase())) {
-          opt.selected = true;
-          found = true;
-        }
-        voiceSelect.appendChild(opt);
-      });
-
-      // Add custom manual option
-      const customOpt = document.createElement("option");
-      customOpt.value = "__custom__";
-      customOpt.textContent = "✏️ Άλλη φωνή (Χειροκίνητη πληκτρολόγηση)...";
-      voiceSelect.appendChild(customOpt);
-
-      if (selectedVoice && !found) {
-        customOpt.selected = true;
-        customInput.value = selectedVoice;
-        customInput.style.display = "block";
-      } else {
-        customInput.style.display = "none";
-        customInput.value = "";
-      }
-    }
-
-    function onTtsEngineChange() {
-      const eng = document.getElementById("tts-engine-select").value;
-      populateVoices(eng);
-    }
-
-    function onTtsVoiceChange() {
-      const voiceSelect = document.getElementById("tts-voice-select");
-      const customInput = document.getElementById("tts-voice-custom");
-      if (voiceSelect.value === "__custom__") {
-        customInput.style.display = "block";
-        customInput.focus();
-      } else {
-        customInput.style.display = "none";
-      }
-    }
-
-    function getSelectedVoice() {
-      const voiceSelect = document.getElementById("tts-voice-select");
-      if (voiceSelect.value === "__custom__") {
-        return document.getElementById("tts-voice-custom").value.trim();
-      }
-      return voiceSelect.value;
-    }
-
-    async function saveTtsSettings() {
-      const engine = document.getElementById("tts-engine-select").value;
-      const voice = getSelectedVoice();
-      try {
-        const res = await fetch("api/settings/tts", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ engine, voice })
-        });
-        if (res.ok) {
-          showToast("Οι ρυθμίσεις TTS αποθηκεύτηκαν!");
-          const msg = document.getElementById("tts-save-msg");
-          msg.style.display = "block";
-          setTimeout(() => { msg.style.display = "none"; }, 3500);
-        }
-      } catch (e) {
-        alert("Σφάλμα: " + e);
-      }
-    }
-
-    // Initial fetch and auto-refresh loop
-    fetchStatus();
+    initProviderSelects();
+    fetchModels().then(fetchStatus);
     setInterval(fetchStatus, 4000);
-    document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) fetchStatus();
-    });
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) fetchStatus(); });
   </script>
 </body>
-</html>"""
+</html>
+"""

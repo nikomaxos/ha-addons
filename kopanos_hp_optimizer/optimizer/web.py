@@ -29,8 +29,11 @@ button.warn{{background:#b45309}} button.danger{{background:#b91c1c}} .muted{{co
 <button onclick="act('pause')" class="warn">⏸ Pause</button>
 <button onclick="act('resume')">▶ Resume</button>
 <button onclick="if(confirm('Rollback όλων των αλλαγών του add-on;'))act('rollback')" class="danger">↩ Rollback</button>
-<button onclick="act('run_report')">📄 Run report</button> <span id="msg" class="muted"></span></div>
+<button onclick="act('run_report')">📄 Run report</button>
+<button onclick="act('run_tactic_review')">⚡ Tactic Review</button> <span id="msg" class="muted"></span></div>
 <h2>Τελευταία αναφορά</h2><div class="card"><pre>{report}</pre></div>
+<h2>⚡ Event-Driven AI Αποφάσεις</h2><div class="card"><table><tr><th>Χρόνος</th><th>Συμβάν</th><th>Ενθ.</th><th>Ενέργεια</th><th>Εφαρμογή</th><th>Veto</th><th>Αιτιολόγηση</th></tr>{ai_decs}</table></div>
+<h2>📊 Αξιολογήσεις Τακτικής (Review)</h2><div class="card"><table><tr><th>Χρόνος</th><th>Παράθ.</th><th>Verdict</th><th>Score</th><th>Σημειώσεις</th></tr>{tactic_revs}</table></div>
 <h2>Ιστορικό κύκλων</h2><div class="card"><table><tr><th>Κύκλος</th><th>Mode</th><th>A/B</th><th>Ζώνη</th><th>kWh</th><th>€</th><th>HDD</th><th>kWh/HDD</th><th>Εκκ.</th><th>≤22Hz%</th><th>EEPROM</th><th>Έγκυρη</th></tr>{cycles}</table></div>
 <h2>Change log</h2><div class="card"><table><tr><th>Χρόνος</th><th>Entity</th><th>Παλιά</th><th>Νέα</th><th>Αιτία</th><th>OK</th><th>Σφάλμα</th></tr>{changes}</table></div>
 <h2>Συμβάντα</h2><div class="card"><table><tr><th>Χρόνος</th><th>Είδος</th><th>Μήνυμα</th></tr>{events}</table></div>
@@ -97,8 +100,14 @@ def create_app(opt: Any, allowed_ips: frozenset = INGRESS_IPS) -> FastAPI:
               for c in opt.store.changes(100)]
         ev = [(x["ts"][:19], x["kind"], x["message"]) for x in opt.store.events(50)]
         rep = (opt.store.get("last_report") or {}).get("markdown") or "—"
-        return PAGE.format(version=VERSION, status=status_html, report=e(rep), cycles=_rows(cyc),
-                           changes=_rows(ch), events=_rows(ev))
+        ai_rows = [(d["ts"][:19], d["event_type"], d["severity"], d["action"], d["applied"],
+                    ("VETO: " + d["veto_reason"]) if d["vetoed"] else "OK", d["reason"])
+                   for d in opt.store.recent_ai_decisions(20)]
+        rev_rows = [(r["ts"][:19], f"{r['window_hours']:.1f}h", r["verdict"], r["score"], r["tactic_notes"])
+                    for r in opt.store.recent_tactic_reviews(15)]
+        return PAGE.format(version=VERSION, status=status_html, report=e(rep),
+                           ai_decs=_rows(ai_rows), tactic_revs=_rows(rev_rows),
+                           cycles=_rows(cyc), changes=_rows(ch), events=_rows(ev))
 
     @app.get("/api/status")
     def api_status() -> dict:
@@ -116,9 +125,17 @@ def create_app(opt: Any, allowed_ips: frozenset = INGRESS_IPS) -> FastAPI:
     def api_tuner() -> dict:
         return opt.tuner_state()
 
+    @app.get("/api/ai-decisions")
+    def api_ai_decisions(limit: int = 30) -> list:
+        return opt.store.recent_ai_decisions(max(1, min(limit, 100)))
+
+    @app.get("/api/tactic-reviews")
+    def api_tactic_reviews(limit: int = 20) -> list:
+        return opt.store.recent_tactic_reviews(max(1, min(limit, 50)))
+
     @app.post("/api/{action}")
     def api_action(action: str) -> dict:
-        mapping = {"pause": "pause", "resume": "resume", "rollback": "rollback", "run_report": "run_report_now"}
+        mapping = {"pause": "pause", "resume": "resume", "rollback": "rollback", "run_report": "run_report_now", "run_tactic_review": "run_tactic_review"}
         if action not in mapping:
             raise HTTPException(404)
         res = opt.command(mapping[action])
