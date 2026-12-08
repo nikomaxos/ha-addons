@@ -1,11 +1,14 @@
 """Autonomous, Ingress-Safe CLI Authentication Managers for Codex, Google Gemini & Claude Code."""
 from __future__ import annotations
 
+import fcntl
 import json
 import os
 import re
 import shutil
+import struct
 import subprocess
+import termios
 import threading
 import time
 import urllib.parse
@@ -19,6 +22,22 @@ _CURSOR_SPACE_RE = re.compile(r"\x1b\[[0-9;?]*[CG]")
 _OSC8_URL_RE = re.compile(r"\x1b\]8;[^;\x07]*;(https://[^\x07\s]+)\x07")
 _OAUTH_URL_RE = re.compile(r"(https://[^\s\"'<>]+)")
 _DEVICE_CODE_RE = re.compile(r"\b([A-Z0-9]{4,5}-[A-Z0-9]{4,5})\b")
+
+
+def _set_pty_winsize(fd: int, rows: int = 50, cols: int = 500) -> None:
+    """Resize PTY window cleanly to prevent line wrapping on OAuth URLs/tokens."""
+    try:
+        fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, cols, 0, 0))
+    except Exception:
+        pass
+
+
+def _is_valid_claude_token(token: str) -> bool:
+    """Accept only real Claude OAuth/API tokens, rejecting OAuth code#state strings."""
+    clean = (token or "").strip()
+    if len(clean) < 30 or "#" in clean or any(c.isspace() for c in clean):
+        return False
+    return clean.startswith(("sk-ant-oat", "sk-ant-api"))
 
 
 def _strip_ansi(text: str) -> str:
@@ -244,7 +263,9 @@ class _BaseCLIAuthManager:
             return {"status": "error", "message": "No active authentication session"}
         try:
             if self.master_fd is not None:
-                os.write(self.master_fd, (clean + "\n").encode("utf-8"))
+                os.write(self.master_fd, clean.encode("utf-8"))
+                time.sleep(0.2)
+                os.write(self.master_fd, b"\r")
             elif self.proc.stdin:
                 self.proc.stdin.write(clean + "\n")
                 self.proc.stdin.flush()
@@ -437,6 +458,7 @@ class GoogleGeminiAuthManager(_BaseCLIAuthManager):
         try:
             _set_gemini_auth_type("oauth-personal")
             master, slave = pty.openpty()
+            _set_pty_winsize(master)
             self.master_fd = master
             env = self.cli_manager.build_env({
                 "NO_BROWSER": "true",
@@ -536,7 +558,11 @@ class ClaudeAuthManager(_BaseCLIAuthManager):
             return False
 
         tokens = load_saved_tokens()
-        if tokens.get("CLAUDE_CODE_OAUTH_TOKEN") or tokens.get("ANTHROPIC_API_KEY"):
+        oauth_tok = tokens.get("CLAUDE_CODE_OAUTH_TOKEN", "")
+        api_key = tokens.get("ANTHROPIC_API_KEY", "")
+        if (_is_valid_claude_token(oauth_tok) and oauth_tok.strip().startswith("sk-ant-oat")) or (
+            _is_valid_claude_token(api_key) and api_key.strip().startswith("sk-ant-api")
+        ):
             self.is_authenticated = True
             self.auth_pending = False
             self.auth_state = "authenticated"
@@ -593,6 +619,7 @@ class ClaudeAuthManager(_BaseCLIAuthManager):
         print(f"[ClaudeAuth] Starting Claude OAuth setup-token flow (run #{run_id})", flush=True)
         try:
             master, slave = pty.openpty()
+            _set_pty_winsize(master)
             self.master_fd = master
             env = self.cli_manager.build_env({
                 "BROWSER": "echo",
@@ -629,9 +656,8 @@ class ClaudeAuthManager(_BaseCLIAuthManager):
                     url = _extract_oauth_url(raw_buffer, ("claude.ai", "anthropic.com"))
                     if url:
                         self.auth_url = url
-                    compact_tok = re.sub(r"[\r\n]+", "", clean_text)
-                    tok_m = re.search(r"(sk-ant-oat\d+-[A-Za-z0-9_-]+)", compact_tok)
-                    if tok_m:
+                    tok_m = re.search(r"(sk-ant-oat\d+-[A-Za-z0-9_-]{40,})(?=[\s\r\n])", clean_text)
+                    if tok_m and _is_valid_claude_token(tok_m.group(1)):
                         save_token_entry("CLAUDE_CODE_OAUTH_TOKEN", tok_m.group(1))
                         self.check_status()
                         self._terminate_proc()
@@ -642,6 +668,10 @@ class ClaudeAuthManager(_BaseCLIAuthManager):
             self.proc.wait()
             if self.current_run_id != run_id:
                 return
+            end_clean = _strip_ansi(raw_buffer)
+            tok_end = re.search(r"(sk-ant-oat\d+-[A-Za-z0-9_-]{40,})(?=[\s\r\n]|$)", end_clean)
+            if tok_end and _is_valid_claude_token(tok_end.group(1)):
+                save_token_entry("CLAUDE_CODE_OAUTH_TOKEN", tok_end.group(1))
             time.sleep(1.0)
             if self.check_status():
                 return
@@ -666,6 +696,11 @@ class ClaudeAuthManager(_BaseCLIAuthManager):
         clean = (token or "").strip()
         if not clean:
             return {"status": "error", "message": "Empty Claude token"}
+        if not _is_valid_claude_token(clean):
+            return {
+                "status": "error",
+                "message": "Μη έγκυρο Claude token (αν είναι OAuth code#state, βάλτε το στο 'Submit Code'· για Set Token δώστε sk-ant-oat... ή sk-ant-api...)",
+            }
         if clean.startswith("sk-ant-api"):
             save_token_entry("ANTHROPIC_API_KEY", clean)
         else:

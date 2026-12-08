@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from typing import Any, Dict, List, Optional
@@ -63,6 +64,7 @@ class CLIManager:
         self._upgrade_running = False
         self._last_upgrade: Dict[str, Any] = {}
         self._env_provider = env_provider
+        self._gemini_oauth_fallback = False
 
     def build_env(self, extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
         env = os.environ.copy()
@@ -74,6 +76,7 @@ class CLIManager:
         env["PATH"] = ":".join(prefix_parts)
         env.setdefault("HOME", "/root")
         env.setdefault("NO_COLOR", "1")
+        env.setdefault("GEMINI_CLI_TRUST_WORKSPACE", "true")
         if callable(self._env_provider):
             try:
                 provided = self._env_provider() or {}
@@ -186,6 +189,8 @@ class CLIManager:
                 "versions": after,
                 "log_tail": output[-1800:],
             }
+            if proc.returncode == 0:
+                self._gemini_oauth_fallback = False
             self._last_upgrade = summary
             return summary
         except Exception as exc:
@@ -195,6 +200,30 @@ class CLIManager:
         finally:
             self._upgrade_running = False
             self._lock.release()
+
+    def _run_gemini_with_api_key_fallback(
+        self,
+        cmd: List[str],
+        env: Dict[str, str],
+        timeout_sec: int,
+    ) -> subprocess.CompletedProcess:
+        """Run gemini CLI with an isolated temporary HOME using gemini-api-key auth."""
+        with tempfile.TemporaryDirectory(prefix="brain_gemini_") as tmp_home:
+            gem_dir = os.path.join(tmp_home, ".gemini")
+            os.makedirs(gem_dir, exist_ok=True)
+            with open(os.path.join(gem_dir, "settings.json"), "w", encoding="utf-8") as fh:
+                json.dump({"security": {"auth": {"selectedType": "gemini-api-key"}}}, fh)
+            fb_env = dict(env)
+            fb_env["HOME"] = tmp_home
+            fb_env.setdefault("GEMINI_CLI_TRUST_WORKSPACE", "true")
+            return subprocess.run(
+                cmd,
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                timeout=timeout_sec,
+                env=fb_env,
+            )
 
     def run_cli_headless(
         self,
@@ -218,7 +247,7 @@ class CLIManager:
         if cli_name == "codex":
             cmd = [bin_path, "exec", "--skip-git-repo-check"]
             if read_only:
-                cmd.extend(["-s", "read-only"])
+                cmd.extend(["-s", "read-only", "-c", 'approval_policy="never"'])
             else:
                 cmd.append("--dangerously-bypass-approvals-and-sandbox")
             if model and model != "auto":
@@ -247,15 +276,24 @@ class CLIManager:
         else:
             return {"ok": False, "cli": cli_name, "error": f"Unsupported CLI: {cli_name}", "output": ""}
 
+        eff_timeout = max(10, min(300, int(timeout_sec or 120)))
         try:
-            proc = subprocess.run(
-                cmd,
-                stdin=subprocess.DEVNULL,
-                capture_output=True,
-                text=True,
-                timeout=max(10, min(300, int(timeout_sec or 120))),
-                env=env,
-            )
+            if cli_name == "gemini" and self._gemini_oauth_fallback and env.get("GEMINI_API_KEY"):
+                proc = self._run_gemini_with_api_key_fallback(cmd, env, eff_timeout)
+            else:
+                proc = subprocess.run(
+                    cmd,
+                    stdin=subprocess.DEVNULL,
+                    capture_output=True,
+                    text=True,
+                    timeout=eff_timeout,
+                    env=env,
+                )
+                if cli_name == "gemini" and proc.returncode != 0 and env.get("GEMINI_API_KEY"):
+                    err_low = ((proc.stderr or "") + "\n" + (proc.stdout or "")).lower()
+                    if any(k in err_low for k in ("no longer supported", "code assist", "authentication")):
+                        self._gemini_oauth_fallback = True
+                        proc = self._run_gemini_with_api_key_fallback(cmd, env, eff_timeout)
             text_out = ""
             if cli_name == "codex" and os.path.exists(out_file):
                 try:

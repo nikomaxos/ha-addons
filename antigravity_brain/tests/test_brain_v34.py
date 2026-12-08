@@ -225,7 +225,7 @@ def test_server_endpoints_budget_and_no_voice_or_secrets(monkeypatch, tmp_path):
 
     r_health = client.get("/health")
     assert r_health.status_code == 200
-    assert r_health.json()["version"] == "3.4.1"
+    assert r_health.json()["version"] == "3.4.2"
     assert r_health.json()["role"] == "cli_host_and_ai_gateway"
 
     r_status = client.get("/api/status")
@@ -335,3 +335,69 @@ def test_claude_and_gemini_oauth_parsing_regressions(monkeypatch, tmp_path):
 
     auth_manager._set_gemini_auth_type("oauth-personal")
     assert '"selectedType": "oauth-personal"' in (tmp_path / "gemini_settings.json").read_text(encoding="utf-8")
+
+
+def test_gemini_fallback_and_claude_token_validation(monkeypatch, tmp_path):
+    import auth_manager
+    import cli_manager
+
+    # 1. GEMINI_CLI_TRUST_WORKSPACE=true is always set and Code Assist deprecation falls back cleanly to API key
+    mgr = cli_manager.CLIManager(env_provider=lambda: {"GEMINI_API_KEY": "AIzaFakeKeyForTest1234567890"})
+    assert mgr.build_env()["GEMINI_CLI_TRUST_WORKSPACE"] == "true"
+
+    fake_gem = tmp_path / "gemini"
+    fake_gem.write_text("#!/bin/sh\nexit 0\n")
+    fake_gem.chmod(0o755)
+    monkeypatch.setattr(mgr, "find_binary", lambda _n: str(fake_gem))
+
+    seen_envs = []
+
+    def fake_gem_run(cmd, **kwargs):
+        env = kwargs.get("env") or {}
+        seen_envs.append(env)
+        r = MagicMock()
+        home_dir = Path(env["HOME"])
+        settings_path = home_dir / ".gemini" / "settings.json"
+        if len(seen_envs) == 1:
+            r.returncode = 1
+            r.stdout = ""
+            r.stderr = "This client is no longer supported for Gemini Code Assist for individual"
+            return r
+        assert settings_path.is_file()
+        assert '"selectedType": "gemini-api-key"' in settings_path.read_text(encoding="utf-8")
+        r.returncode = 0
+        r.stdout = "OK"
+        r.stderr = ""
+        return r
+
+    monkeypatch.setattr(cli_manager.subprocess, "run", fake_gem_run)
+    res = mgr.run_cli_headless("gemini", "Reply with exactly: OK", timeout_sec=30)
+    assert res["ok"] is True
+    assert res["output"] == "OK"
+    assert mgr._gemini_oauth_fallback is True
+    assert len(seen_envs) == 2
+
+    # 2. Claude submit_token rejects OAuth code#state and check_status ignores corrupted tokens
+    monkeypatch.setattr(auth_manager, "DATA_AUTH_ENV_PATH", str(tmp_path / "tokens.json"))
+    monkeypatch.setattr(mgr, "find_binary", lambda _n: str(fake_gem))
+    monkeypatch.setattr(
+        auth_manager.subprocess,
+        "run",
+        lambda *a, **kw: MagicMock(returncode=0, stdout='{"loggedIn": false}', stderr=""),
+    )
+    claude_mgr = auth_manager.ClaudeAuthManager(mgr)
+    bad = claude_mgr.submit_token("K52CXrZZfRRZHi_test_code#abc123state456")
+    assert bad["status"] == "error"
+    assert claude_mgr.check_status() is False
+
+    # Simulate legacy saved code#state directly in tokens.json
+    auth_manager.save_token_entry("CLAUDE_CODE_OAUTH_TOKEN", "K52CXrZZfRRZHi_legacy_corrupted#state999")
+    assert claude_mgr.check_status() is False
+
+    valid_tok = "sk-ant-oat01-" + ("A" * 48)
+    ok_res = claude_mgr.submit_token(valid_tok)
+    assert ok_res["status"] == "success"
+    assert claude_mgr.check_status() is True
+
+    valid_api = "sk-ant-api03-" + ("B" * 48)
+    assert auth_manager._is_valid_claude_token(valid_api) is True

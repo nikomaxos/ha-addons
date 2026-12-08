@@ -1,4 +1,4 @@
-"""Antigravity Brain v3.4.0 — Pure Multi-CLI Host & Low-Token AI Gateway."""
+"""Antigravity Brain v3.4.2 — Pure Multi-CLI Host & Low-Token AI Gateway."""
 from __future__ import annotations
 
 import asyncio
@@ -31,7 +31,7 @@ from dashboard_html import get_dashboard_html
 from model_registry import ModelRegistry
 from tool_broker import install_cli_helpers, tool_broker
 
-APP_VERSION = "3.4.1"
+APP_VERSION = "3.4.2"
 OPTIONS_PATH = "/data/options.json"
 USAGE_PATH = "/data/usage_stats.json"
 
