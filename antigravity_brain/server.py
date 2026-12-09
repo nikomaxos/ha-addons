@@ -1,4 +1,4 @@
-"""Antigravity Brain v3.5.0 — Pure Multi-CLI Host, Web Terminal & Low-Token AI Gateway."""
+"""Antigravity Brain v3.5.1 — Pure Multi-CLI Host, Web Terminal & Low-Token AI Gateway."""
 from __future__ import annotations
 
 import asyncio
@@ -33,7 +33,7 @@ from mcp_memory_client import MCPMemoryClient
 from model_registry import ModelRegistry
 from tool_broker import install_cli_helpers, tool_broker
 
-APP_VERSION = "3.5.0"
+APP_VERSION = "3.5.1"
 OPTIONS_PATH = "/data/options.json"
 USAGE_PATH = "/data/usage_stats.json"
 TERMINAL_SESSIONS_PATH = "/data/terminal_sessions.json"
@@ -169,15 +169,15 @@ def _load_usage() -> Dict[str, Any]:
 def _record_usage(kind: str, prompt_tok: int = 0, completion_tok: int = 0) -> Dict[str, Any]:
     with _usage_lock:
         u = _load_usage()
-        u["prompt_tokens"] += max(0, int(prompt_tok))
-        u["completion_tokens"] += max(0, int(completion_tok))
+        u["prompt_tokens"] = int(u.get("prompt_tokens", 0)) + max(0, int(prompt_tok))
+        u["completion_tokens"] = int(u.get("completion_tokens", 0)) + max(0, int(completion_tok))
         u["total_tokens"] = u["prompt_tokens"] + u["completion_tokens"]
         if kind == "optimize":
-            u["optimize_calls"] += 1
+            u["optimize_calls"] = int(u.get("optimize_calls", 0)) + 1
         elif kind == "cli":
-            u["cli_calls"] += 1
+            u["cli_calls"] = int(u.get("cli_calls", 0)) + 1
         else:
-            u["chat_calls"] += 1
+            u["chat_calls"] = int(u.get("chat_calls", 0)) + 1
         try:
             os.makedirs(os.path.dirname(USAGE_PATH) or ".", exist_ok=True)
             with open(USAGE_PATH, "w", encoding="utf-8") as fh:
@@ -297,6 +297,18 @@ def _resolve_provider_and_model(
     return prov, model
 
 
+def _thinking_budget_for(effort: str, json_mode: bool = False) -> int:
+    eff = str(effort or "low").strip().lower()
+    mapping = {
+        "none": 0,
+        "low": 0 if json_mode else 128,
+        "medium": 256,
+        "high": 512,
+        "xhigh": 1024,
+    }
+    return mapping.get(eff, 256)
+
+
 def _call_gemini_api(
     messages: List[Dict[str, str]],
     model: str,
@@ -304,6 +316,7 @@ def _call_gemini_api(
     max_tokens: int = 800,
     temperature: float = 0.2,
     json_mode: bool = False,
+    effort: str = "low",
 ) -> Tuple[str, int, int]:
     from google import genai
 
@@ -326,16 +339,27 @@ def _call_gemini_api(
     if not contents:
         contents = [{"role": "user", "parts": [{"text": "OK"}]}]
 
+    budget = _thinking_budget_for(effort, json_mode=json_mode)
+    effective_max_tokens = max(int(max_tokens), int(budget) + 512)
     cfg: Dict[str, Any] = {
         "temperature": temperature,
-        "max_output_tokens": max_tokens,
+        "max_output_tokens": effective_max_tokens,
+        "thinking_config": {"thinking_budget": budget},
     }
     if sys_parts:
         cfg["system_instruction"] = "\n".join(sys_parts)
     if json_mode:
         cfg["response_mime_type"] = "application/json"
 
-    resp = client.models.generate_content(model=model, contents=contents, config=cfg)
+    try:
+        resp = client.models.generate_content(model=model, contents=contents, config=cfg)
+    except Exception as exc:
+        err_up = str(exc).upper()
+        if "INVALID_ARGUMENT" in err_up or "THINKING" in err_up or "400" in err_up:
+            cfg_no_think = {k: v for k, v in cfg.items() if k != "thinking_config"}
+            resp = client.models.generate_content(model=model, contents=contents, config=cfg_no_think)
+        else:
+            raise
     text = (getattr(resp, "text", None) or "").strip()
     usage = getattr(resp, "usage_metadata", None)
     p_tok = int(getattr(usage, "prompt_token_count", 0) or 0)
@@ -433,7 +457,7 @@ def _dispatch_text_completion(
 ) -> Tuple[str, int, int]:
     keys = _get_keys()
     if provider == "gemini_api":
-        return _call_gemini_api(messages, model, keys["GEMINI_API_KEY"], max_tokens, temperature, json_mode)
+        return _call_gemini_api(messages, model, keys["GEMINI_API_KEY"], max_tokens, temperature, json_mode, effort=effort)
     if provider == "openai_api":
         return _call_openai_api(messages, model, keys["OPENAI_API_KEY"], max_tokens, temperature, json_mode)
     if provider == "anthropic_api":
@@ -842,11 +866,27 @@ async def post_optimize_decide(request: Request):
             prov,
             model,
             effort,
-            240,
+            1024,
             0.1,
             True,
         )
-        parsed = _parse_json_object(raw) or {}
+        parsed = _parse_json_object(raw)
+        if not isinstance(parsed, dict):
+            _record_usage("optimize", p_tok, c_tok)
+            _record_request("opt_decide_parse_err", prov, model, p_tok + c_tok, time.time() - started, f"Invalid JSON: {(raw or '')[:120]}")
+            return {
+                "action": "noop",
+                "changes": {},
+                "znx_hint": "",
+                "confidence": 0.0,
+                "reason": "Fallback ασφαλείας (invalid/truncated JSON)",
+                "ttl_min": 60,
+                "provider": prov,
+                "model": model,
+                "fallback": True,
+                "parse_error": "invalid_or_truncated_json",
+                "usage": {"prompt_tokens": p_tok, "completion_tokens": c_tok, "total_tokens": p_tok + c_tok},
+            }
         action = str(parsed.get("action") or "noop").lower()
         if action not in ("noop", "adjust", "pause", "alert"):
             action = "noop"
@@ -941,11 +981,26 @@ async def post_optimize_review(request: Request):
             prov,
             model,
             "medium",
-            320,
+            1536,
             0.1,
             True,
         )
-        parsed = _parse_json_object(raw) or {}
+        parsed = _parse_json_object(raw)
+        if not isinstance(parsed, dict):
+            _record_usage("optimize", p_tok, c_tok)
+            _record_request("opt_review_parse_err", prov, model, p_tok + c_tok, time.time() - started, f"Invalid JSON: {(raw or '')[:120]}")
+            return {
+                "verdict": "keep",
+                "score": 75,
+                "changes": {},
+                "tactic_notes": "Fallback διατήρησης τακτικής (invalid/truncated JSON)",
+                "next_review_hours": 6,
+                "provider": prov,
+                "model": model,
+                "fallback": True,
+                "parse_error": "invalid_or_truncated_json",
+                "usage": {"prompt_tokens": p_tok, "completion_tokens": c_tok, "total_tokens": p_tok + c_tok},
+            }
         verdict = str(parsed.get("verdict") or "keep").lower()
         if verdict not in ("keep", "tune", "rollback_last", "pause"):
             verdict = "keep"

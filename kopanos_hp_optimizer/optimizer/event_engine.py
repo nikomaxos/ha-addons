@@ -20,6 +20,7 @@ WATCHED_ENTITIES = frozenset({
     E["error"],
     E["room"],
     E["room_alt"],
+    E["control_mode"],
     E["target"],
     E["eeprom"],
     E["defrost"],
@@ -238,6 +239,9 @@ class EventEngine:
         if not changes:
             return {}, False, ""
 
+        if self.opt.is_manual_control_mode(states):
+            return {}, True, "manual_control_mode"
+
         if self.opt.mode == "observe" or self.opt.paused:
             return {}, True, f"read-only ({'paused' if self.opt.paused else 'observe'})"
 
@@ -303,6 +307,10 @@ class EventEngine:
             return self._run_decision(ev_type=ev_type, sev=sev, mcp_ctx=mcp_ctx)
 
     def _run_decision(self, *, ev_type: str, sev: str, mcp_ctx: str) -> Optional[dict]:
+        if self.opt.is_manual_control_mode(self.states):
+            log.info("Manual/Pure-Curve control mode active; skipping AI decision %s", ev_type)
+            return None
+
         max_calls = int(getattr(self.opt.opts, "ai_max_calls_per_day", 24))
         if self.opt.store.ai_calls_today() >= max_calls:
             log.info("AI daily call cap reached (%d); skipping %s", max_calls, ev_type)
@@ -375,6 +383,9 @@ class EventEngine:
 
     def run_tactic_review(self, force: bool = False) -> Dict[str, Any]:
         with self._lock:
+            if self.opt.is_manual_control_mode(self.states):
+                return {"verdict": "keep", "skipped": True, "reason": "manual_control_mode"}
+
             now = self.time_fn()
             win_h = max(0.5, (now - self._last_review_ts) / 3600.0)
             if not force and win_h < 0.25:

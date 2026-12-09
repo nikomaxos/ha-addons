@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Europe/Athens")
 ADDON_SLUG = "kopanos_hp_optimizer"
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 DB_PATH = "/data/optimizer.db"
 OPTIONS_PATH = "/data/options.json"
 INGRESS_PORT = 8010
@@ -54,6 +54,9 @@ BOILER_HP_SHIFT = "input_number.boiler_hp_boost_shift"
 BOILER_HP_DUR = "input_number.boiler_hp_charge_duration_min"
 
 PHASES = ("off", "fixes", "quiet", "ramp", "tuned")
+
+CONTROL_MODE = "input_select.hp_control_mode"
+MANUAL_CONTROL_MODES = ("Χειροκίνητη Δοκιμή (Manual)", "Καθαρή Καμπύλη Panasonic")
 
 WATCHDOG_REASON = "input_text.hp_ultra_low_watchdog_reason"
 WATCHDOG_AUTOMATION = "automation.a_th_watchdog_asphaleias_ultra_low_hz_optimizer"
@@ -110,8 +113,9 @@ E = MappingProxyType({
     "flow": "sensor.panasonic_heat_pump_main_pump_flow",                      # L/min
     "error": "sensor.panasonic_heat_pump_main_error",
     "valve": "sensor.panasonic_heat_pump_main_threeway_valve_state",          # Room/Tank
-    "room": "sensor.hp_room_temp_precision",                                  # primary comfort sensor
-    "room_alt": "sensor.hp_room_temp_average",                                # fallback when primary unknown
+    "room": "sensor.hp_room_temp_average",                                  # primary comfort sensor (with -1°C Qingping failover)
+    "room_alt": "sensor.hp_room_temp_precision",                              # fallback when primary unknown
+    "control_mode": CONTROL_MODE,                                             # Αυτόματο / Manual / Καθαρή Καμπύλη (read-only)
     "target": "input_number.hp_target_room_temp",
     "eeprom": "input_number.hp_eeprom_writes_today",
     "defrost": "binary_sensor.hp_defrost_active",

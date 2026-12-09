@@ -146,7 +146,16 @@ def test_replay_matches_baseline_analyst_within_5pct(real_history, baseline_rows
         assert abs(k["starts_freq"] - row["compressor_starts_freq"]) <= max(1, 0.05 * row["compressor_starts_freq"])
         rp = row["room_deviation_precision"]
         if rp:
-            assert k["comfort_within_03_pct"] == pytest.approx(rp["pct_within_03"], abs=1.0)
+            k_prec = compute_kpis(
+                real_history,
+                s,
+                e,
+                entity_map={"room": "sensor.hp_room_temp_precision", "room_alt": "sensor.hp_room_temp_average"},
+            )
+            assert k_prec["comfort_within_03_pct"] == pytest.approx(rp["pct_within_03"], abs=1.0)
+        ra = row.get("room_deviation_average")
+        if ra and row["interval"] in ("09/11/2026", "Baseline 09/11 10:30 → 10/11 10:30"):
+            assert k["comfort_within_03_pct"] == pytest.approx(ra["pct_within_03"], abs=1.5)
         # EEPROM: baseline reports max of the daily counter
         assert k["eeprom_max_daily"] == row["max_eeprom_writes_today"]
 

@@ -10,8 +10,8 @@ from statistics import mean
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import tuner as T
-from .const import (AB_TODAY, ALLOWLIST, AUTOTUNE_ENABLED, E, HEARTBEAT, MAX_HZ, PUMP_DUTY, RAMP_MULT,
-                    THERMAL_BATTERY_STATUS, TUNABLE_PARAMS, TZ, ULH_ENABLED, ULH_PHASE,
+from .const import (AB_TODAY, ALLOWLIST, AUTOTUNE_ENABLED, E, HEARTBEAT, MANUAL_CONTROL_MODES, MAX_HZ,
+                    PUMP_DUTY, RAMP_MULT, THERMAL_BATTERY_STATUS, TUNABLE_PARAMS, TZ, ULH_ENABLED, ULH_PHASE,
                     WATCHDOG_AUTOMATION, WATCHDOG_REASON, ZONES, zone_for)
 from .experiment import day_exclusions, fit_effect, valid_pair_days, weekly_off_weekday
 from .ha_client import WriteRejected
@@ -144,6 +144,18 @@ class Optimizer:
 
     def is_paused(self) -> bool:
         return self.paused
+
+    def is_manual_control_mode(self, states: Optional[Dict[str, dict]] = None) -> bool:
+        if states and E["control_mode"] in states:
+            val = str((states[E["control_mode"]] or {}).get("state") or "").strip()
+            if val and val not in ("unknown", "unavailable"):
+                return val in MANUAL_CONTROL_MODES
+        try:
+            st = self.ha.get_state(E["control_mode"])
+            val = str((st or {}).get("state") or "").strip()
+            return val in MANUAL_CONTROL_MODES
+        except Exception:  # noqa: BLE001
+            return False
 
     def tuner_state(self, seed: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
         st = self.store.get("tuner_state")
@@ -411,9 +423,14 @@ class Optimizer:
             watchdog_trip = self._detect_watchdog_trip(plan)
             if watchdog_trip:
                 ext = [d for d in ext if not d.startswith(f"{ULH_ENABLED}=")]
+            manual_mode = self.is_manual_control_mode()
+            if manual_mode:
+                ext = []
             excl = day_exclusions(kpi, bool(ext), self.opts.away_exclusion)
             if watchdog_trip:
                 excl.append(f"watchdog:{watchdog_trip}")
+            if manual_mode:
+                excl.append("manual_control_mode")
             valid = not excl
             zone = zone_for(kpi.get("t_out_mean"))
             self.store.save_cycle(cdate, start.isoformat(), end.isoformat(), kpi, mode=self.mode,
@@ -432,13 +449,27 @@ class Optimizer:
             decision = None
             if plan and plan.get("arm") in ("trial", "control", "incumbent") and plan.get("zone"):
                 st = self.tuner_state()
+                params = {k: v for k, v in (plan.get("applied") or {}).items() if k in TUNABLE_PARAMS}
                 if plan["zone"] == zone:
-                    params = {k: v for k, v in (plan.get("applied") or {}).items() if k in TUNABLE_PARAMS}
                     decision = T.record_day(st, zone, plan["arm"], params, kpi, valid, cdate,
                                             eeprom_budget=self._eeprom_budget())
                     self.store.put("tuner_state", st)
                     if decision:
                         self._event("tuner", str(decision))
+                elif zone is not None and valid:
+                    zs = st.get("zones", {}).get(zone, {})
+                    remapped_arm = None
+                    if zs.get("trial") is not None and params == T._trial_set(zs):
+                        remapped_arm = "trial"
+                    elif zs.get("incumbent") and params == zs["incumbent"]:
+                        remapped_arm = "control" if zs.get("trial") is not None else "incumbent"
+                    if remapped_arm:
+                        decision = T.record_day(st, zone, remapped_arm, params, kpi, valid, cdate,
+                                                eeprom_budget=self._eeprom_budget())
+                        self.store.put("tuner_state", st)
+                        self._event("tuner", f"zone mismatch remapped ({plan['zone']} -> {zone} as {remapped_arm}): {decision}")
+                    else:
+                        self._event("tuner", f"zone mismatch: planned {plan['zone']} actual {zone} — day not used")
                 else:
                     self._event("tuner", f"zone mismatch: planned {plan['zone']} actual {zone} — day not used")
             action, next_text = self._plan_next(end, kpi)
@@ -676,6 +707,9 @@ class Optimizer:
         if self.paused:
             self.store.save_plan(key, "PAUSED", None, None, None, None)
             return "Καμία (παύση)", "παύση μέχρι συνέχιση"
+        if self.is_manual_control_mode():
+            self.store.save_plan(key, "MANUAL", None, None, None, None)
+            return "Καμία (χειροκίνητος έλεγχος Α/Θ)", "χειροκίνητος έλεγχος — αναμονή αυτόματου"
         if self.mode == "observe":
             self.store.save_plan(key, "NA", None, None, None, None)
             return "Καμία (observe)", "συνέχεια παρατήρησης"
