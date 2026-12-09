@@ -1,4 +1,4 @@
-"""Antigravity Brain v3.4.3 — Pure Multi-CLI Host & Low-Token AI Gateway."""
+"""Antigravity Brain v3.5.0 — Pure Multi-CLI Host, Web Terminal & Low-Token AI Gateway."""
 from __future__ import annotations
 
 import asyncio
@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import requests as http_requests
 import uvicorn
 from fastapi import FastAPI, Request
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
 from auth_manager import (
     ClaudeAuthManager,
@@ -25,15 +25,19 @@ from auth_manager import (
     GoogleGeminiAuthManager,
     ensure_persistent_cli_dirs,
     load_saved_tokens,
+    save_token_entry,
 )
 from cli_manager import CLIManager
 from dashboard_html import get_dashboard_html
+from mcp_memory_client import MCPMemoryClient
 from model_registry import ModelRegistry
 from tool_broker import install_cli_helpers, tool_broker
 
-APP_VERSION = "3.4.3"
+APP_VERSION = "3.5.0"
 OPTIONS_PATH = "/data/options.json"
 USAGE_PATH = "/data/usage_stats.json"
+TERMINAL_SESSIONS_PATH = "/data/terminal_sessions.json"
+_REMEMBER_MARKER_RE = re.compile(r"\[\[REMEMBER:\s*(.+?)\]\]", re.IGNORECASE | re.DOTALL)
 
 
 class EndpointFilter(logging.Filter):
@@ -93,11 +97,18 @@ def _get_keys() -> Dict[str, str]:
     if not gemini_key and not openai_key and not anthropic_key and legacy_key and "YOUR_API_KEY" not in legacy_key:
         gemini_key = legacy_key
 
+    mem_url = str(opts.get("memory_mcp_url") or saved.get("JARVIS_MCP_URL") or "http://local-jarvis-hub:8098/mcp").strip()
+    mem_tok = str(opts.get("memory_mcp_token") or saved.get("JARVIS_MCP_TOKEN") or "").strip()
+    mem_proj = str(opts.get("memory_project") or "kopanos-home").strip() or "kopanos-home"
+
     return {
         "GEMINI_API_KEY": gemini_key,
         "OPENAI_API_KEY": openai_key,
         "ANTHROPIC_API_KEY": anthropic_key,
         "CLAUDE_CODE_OAUTH_TOKEN": claude_oauth,
+        "JARVIS_MCP_URL": mem_url,
+        "JARVIS_MCP_TOKEN": mem_tok,
+        "JARVIS_MEMORY_PROJECT": mem_proj,
     }
 
 
@@ -106,6 +117,11 @@ codex_mgr = CodexAuthManager(cli_mgr)
 gemini_mgr = GoogleGeminiAuthManager(cli_mgr)
 claude_mgr = ClaudeAuthManager(cli_mgr)
 model_reg = ModelRegistry()
+mcp_mem = MCPMemoryClient(
+    url_provider=lambda: _get_keys().get("JARVIS_MCP_URL", ""),
+    token_provider=lambda: _get_keys().get("JARVIS_MCP_TOKEN", ""),
+    project_provider=lambda: _get_keys().get("JARVIS_MEMORY_PROJECT", "kopanos-home"),
+)
 
 _CLI_AUTH_MANAGERS = {
     "codex": codex_mgr,
@@ -116,6 +132,7 @@ _CLI_AUTH_MANAGERS = {
 
 recent_requests: deque = deque(maxlen=30)
 _usage_lock = threading.Lock()
+_term_lock = threading.Lock()
 
 
 def _configure_broker_from_opts() -> None:
@@ -446,9 +463,17 @@ def _record_request(kind: str, provider: str, model: str, tokens: int, duration_
 
 def _startup_tasks() -> None:
     time.sleep(1.5)
+    try:
+        mcp_mem.sync_cli_mcp_configs()
+    except Exception:
+        pass
     codex_mgr.check_status()
     gemini_mgr.check_status()
     claude_mgr.check_status()
+    try:
+        mcp_mem.check_health(force=True)
+    except Exception:
+        pass
     cfg = _gateway_config()
     if cfg.get("auto_refresh_models_on_boot", True):
         keys = _get_keys()
@@ -488,6 +513,7 @@ def health_check():
         },
         "gateway": cfg,
         "usage_today": _load_usage(),
+        "memory_mcp": mcp_mem.check_health(force=False),
     }
 
 
@@ -505,6 +531,7 @@ def _collect_status_snapshot() -> Dict[str, Any]:
         },
         "gateway": _gateway_config(),
         "usage_today": _load_usage(),
+        "memory_mcp": mcp_mem.check_health(force=False),
         "models_updated_at": model_reg.get_catalog().get("updated_at"),
         "recent_requests": list(recent_requests),
     }
@@ -777,8 +804,22 @@ async def post_optimize_decide(request: Request):
         }
 
     compact_payload = json.dumps(packet, ensure_ascii=False, separators=(",", ":"))
-    if len(compact_payload) > 3600:
-        compact_payload = compact_payload[:3600]
+    if len(compact_payload) > 3400:
+        compact_payload = compact_payload[:3400]
+
+    # Fail-open long-term memory recall (<260 chars) for HP/ZNX context
+    if mcp_mem.is_configured():
+        try:
+            ev_name = str(((packet.get("ev") or {}) if isinstance(packet, dict) else {}).get("entity") or "HP ZNX optimization")
+            rec = mcp_mem.recall(f"HP ZNX {ev_name}", limit=2, timeout_sec=1.5)
+            mems = rec.get("memories") or []
+            if mems and isinstance(packet, dict):
+                snippets = [str((m or {}).get("fact") or m)[:90] for m in mems[:2]]
+                packet_with_mem = dict(packet)
+                packet_with_mem["mem"] = " | ".join(snippets)[:260]
+                compact_payload = json.dumps(packet_with_mem, ensure_ascii=False, separators=(",", ":"))[:3600]
+        except Exception:
+            pass
 
     prov, model = _resolve_provider_and_model(
         req_provider=cfg["optimizer_provider"],
@@ -823,6 +864,14 @@ async def post_optimize_decide(request: Request):
         }
         _record_usage("optimize", p_tok, c_tok)
         _record_request("opt_decide", prov, model, p_tok + c_tok, time.time() - started, f"{action}: {out['reason']}")
+        if action in ("adjust", "pause", "alert") and mcp_mem.is_configured():
+            fact = f"HP Optimizer decide ({action}): {out['reason']} changes={json.dumps(out['changes'], ensure_ascii=False)}"[:260]
+            threading.Thread(
+                target=mcp_mem.store,
+                args=(fact,),
+                kwargs={"category": "home_fact", "subject": "hp_optimizer", "timeout_sec": 3.0},
+                daemon=True,
+            ).start()
         return out
     except Exception as exc:
         _record_request("opt_decide_err", prov, model, 0, time.time() - started, str(exc))
@@ -858,8 +907,20 @@ async def post_optimize_review(request: Request):
         }
 
     compact_payload = json.dumps(scorecard, ensure_ascii=False, separators=(",", ":"))
-    if len(compact_payload) > 4500:
-        compact_payload = compact_payload[:4500]
+    if len(compact_payload) > 4200:
+        compact_payload = compact_payload[:4200]
+
+    if mcp_mem.is_configured():
+        try:
+            rec = mcp_mem.recall("HP ZNX tactic review optimization", limit=2, timeout_sec=1.5)
+            mems = rec.get("memories") or []
+            if mems and isinstance(scorecard, dict):
+                snippets = [str((m or {}).get("fact") or m)[:90] for m in mems[:2]]
+                sc_mem = dict(scorecard)
+                sc_mem["mem"] = " | ".join(snippets)[:260]
+                compact_payload = json.dumps(sc_mem, ensure_ascii=False, separators=(",", ":"))[:4500]
+        except Exception:
+            pass
 
     prov, model = _resolve_provider_and_model(
         req_provider=cfg["optimizer_provider"],
@@ -902,6 +963,14 @@ async def post_optimize_review(request: Request):
         }
         _record_usage("optimize", p_tok, c_tok)
         _record_request("opt_review", prov, model, p_tok + c_tok, time.time() - started, f"{verdict} ({score}/100): {out['tactic_notes']}")
+        if verdict in ("tune", "pause", "rollback_last") and mcp_mem.is_configured():
+            fact = f"HP Tactic Review ({verdict}, {score}/100): {out['tactic_notes']}"[:260]
+            threading.Thread(
+                target=mcp_mem.store,
+                args=(fact,),
+                kwargs={"category": "home_fact", "subject": "hp_optimizer", "timeout_sec": 3.0},
+                daemon=True,
+            ).start()
         return out
     except Exception as exc:
         _record_request("opt_review_err", prov, model, 0, time.time() - started, str(exc))
@@ -915,6 +984,432 @@ async def post_optimize_review(request: Request):
             "error": str(exc),
             "usage": {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
         }
+
+
+# --- Shared Long-Term Memory MCP Proxy & Settings ---
+@app.get("/api/memory/status")
+async def get_memory_status():
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, mcp_mem.check_health, True)
+
+
+@app.get("/api/memory/list")
+async def get_memory_list(project: str = "all", category: str = "", limit: int = 30):
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(
+        None,
+        lambda: mcp_mem.list_memories(project=project, category=category or None, limit=limit),
+    )
+
+
+@app.post("/api/memory/recall")
+async def post_memory_recall(request: Request):
+    data = await request.json()
+    q = str(data.get("query") or "").strip()
+    proj = data.get("project")
+    limit = int(data.get("limit") or 6)
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, lambda: mcp_mem.recall(q, project=proj, limit=limit))
+
+
+@app.post("/api/memory/store")
+async def post_memory_store(request: Request):
+    data = await request.json()
+    fact = str(data.get("fact") or "").strip()
+    proj = data.get("project")
+    cat = str(data.get("category") or "general")
+    subj = str(data.get("subject") or "")
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(
+        None,
+        lambda: mcp_mem.store(fact, project=proj, category=cat, subject=subj),
+    )
+
+
+@app.post("/api/memory/forget")
+async def post_memory_forget(request: Request):
+    data = await request.json()
+    target = str(data.get("target") or "").strip()
+    proj = data.get("project")
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, lambda: mcp_mem.forget(target, project=proj))
+
+
+@app.post("/api/settings/memory")
+async def post_memory_settings(request: Request):
+    data = await request.json()
+    opts = _load_options()
+    if "memory_mcp_url" in data and data["memory_mcp_url"] is not None:
+        url_val = str(data["memory_mcp_url"]).strip()
+        if url_val:
+            opts["memory_mcp_url"] = url_val
+            save_token_entry("JARVIS_MCP_URL", url_val)
+    if "memory_project" in data and data["memory_project"] is not None:
+        proj_val = str(data["memory_project"]).strip() or "kopanos-home"
+        opts["memory_project"] = proj_val
+    if "memory_mcp_token" in data and data["memory_mcp_token"] is not None:
+        tok_val = str(data["memory_mcp_token"]).strip()
+        if tok_val:
+            opts["memory_mcp_token"] = tok_val
+            save_token_entry("JARVIS_MCP_TOKEN", tok_val)
+    _save_options(opts)
+    loop = asyncio.get_running_loop()
+    sync_res = await loop.run_in_executor(None, mcp_mem.sync_cli_mcp_configs)
+    health = await loop.run_in_executor(None, mcp_mem.check_health, True)
+    return {"status": "ok", "sync": sync_res, "memory_mcp": health}
+
+
+# --- Interactive Web CLI Chat Terminal & Persisted Sessions ---
+def _load_terminal_sessions() -> Dict[str, Any]:
+    if not os.path.exists(TERMINAL_SESSIONS_PATH):
+        return {}
+    try:
+        with open(TERMINAL_SESSIONS_PATH, "r", encoding="utf-8") as fh:
+            d = json.load(fh)
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_terminal_sessions(data: Dict[str, Any]) -> None:
+    try:
+        # Keep max 10 most recent sessions
+        if len(data) > 10:
+            ordered = sorted(
+                data.items(),
+                key=lambda kv: str((kv[1] or {}).get("updated_at") or ""),
+                reverse=True,
+            )[:10]
+            data = dict(ordered)
+        os.makedirs(os.path.dirname(TERMINAL_SESSIONS_PATH) or ".", exist_ok=True)
+        with open(TERMINAL_SESSIONS_PATH, "w", encoding="utf-8") as fh:
+            json.dump(data, fh, indent=2, ensure_ascii=False)
+    except Exception:
+        pass
+
+
+def _get_session_turns(session_id: str) -> List[Dict[str, Any]]:
+    sid = (session_id or "default").strip() or "default"
+    with _term_lock:
+        sessions = _load_terminal_sessions()
+        entry = sessions.get(sid) or {}
+        turns = entry.get("turns") or []
+        return list(turns) if isinstance(turns, list) else []
+
+
+def _append_session_turns(session_id: str, new_turns: List[Dict[str, Any]]) -> None:
+    sid = (session_id or "default").strip() or "default"
+    with _term_lock:
+        sessions = _load_terminal_sessions()
+        entry = sessions.get(sid) or {"turns": []}
+        turns = list(entry.get("turns") or [])
+        turns.extend(new_turns)
+        if len(turns) > 24:
+            turns = turns[-24:]
+        sessions[sid] = {
+            "updated_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+            "turns": turns,
+        }
+        _save_terminal_sessions(sessions)
+
+
+def _clear_session_turns(session_id: str) -> None:
+    sid = (session_id or "default").strip() or "default"
+    with _term_lock:
+        sessions = _load_terminal_sessions()
+        if sid in sessions:
+            sessions.pop(sid, None)
+            _save_terminal_sessions(sessions)
+
+
+def _select_terminal_cli(requested_cli: str) -> str:
+    cli_name = (requested_cli or "auto").strip().lower()
+    if cli_name in ("codex", "claude", "gemini"):
+        return cli_name
+    for cand, mgr in (("gemini", gemini_mgr), ("codex", codex_mgr), ("claude", claude_mgr)):
+        if mgr.check_status():
+            return cand
+    for cand in ("gemini", "codex", "claude"):
+        if cli_mgr.find_binary(cand):
+            return cand
+    return "gemini"
+
+
+def _build_terminal_prompt(
+    user_message: str,
+    recalled_memories: List[Any],
+    history_turns: List[Dict[str, Any]],
+    use_memory: bool,
+    project: str,
+) -> str:
+    parts: List[str] = []
+    if use_memory:
+        parts.append(
+            "[SYSTEM CONTEXT]\n"
+            f"Είσαι AI CLI agent μέσα στο Antigravity Brain Web Terminal (project='{project}'). "
+            "Έχεις πρόσβαση στο MCP server `jarvis_memory` (tools: memory_recall, memory_store, memory_list, memory_forget) "
+            "και στο shell helper `jarvis-memory` αν το υποστηρίζει το περιβάλλον σου. "
+            "Αν ο χρήστης σου ζητήσει να θυμάσαι ένα νέο μόνιμο γεγονός ή προτίμηση και δεν μπορείς να καλέσεις απευθείας το MCP tool memory_store, "
+            "συμπερίλαβε στο τέλος της απάντησής σου τη γραμμή: [[REMEMBER: <σύντομο αυτοτελές γεγονός>]].\n"
+            "Απάντα συνοπτικά και καθαρά στη γλώσσα του χρήστη."
+        )
+    if recalled_memories:
+        mem_lines: List[str] = []
+        for item in recalled_memories[:4]:
+            if isinstance(item, dict):
+                f = str(item.get("fact") or "").strip()
+                cat = str(item.get("category") or "").strip()
+                if f:
+                    mem_lines.append(f"- [{cat}] {f}" if cat else f"- {f}")
+            elif isinstance(item, str) and item.strip():
+                mem_lines.append(f"- {item.strip()}")
+        if mem_lines:
+            parts.append("[LONG-TERM MEMORY (JARVIS MCP)]\n" + "\n".join(mem_lines))
+
+    recent = history_turns[-8:]
+    if recent:
+        hist_lines: List[str] = []
+        for t in recent:
+            role = str(t.get("role") or "user").upper()
+            txt = str(t.get("content") or "").strip()
+            if txt:
+                hist_lines.append(f"{role}: {txt[:420]}")
+        if hist_lines:
+            parts.append("[RECENT CONVERSATION]\n" + "\n".join(hist_lines))
+
+    parts.append("[USER MESSAGE]\n" + user_message)
+    return "\n\n".join(parts)
+
+
+def _execute_terminal_turn(payload: Dict[str, Any]) -> Dict[str, Any]:
+    started = time.time()
+    session_id = str(payload.get("session_id") or "default").strip() or "default"
+    raw_msg = str(payload.get("message") or payload.get("prompt") or "").strip()
+    if not raw_msg:
+        return {"ok": False, "error": "Το μήνυμα είναι κενό.", "output": ""}
+
+    project = str(payload.get("project") or _get_keys().get("JARVIS_MEMORY_PROJECT") or "kopanos-home").strip() or "kopanos-home"
+    use_memory = bool(payload.get("use_memory", True))
+    cli_name = _select_terminal_cli(str(payload.get("cli") or "auto"))
+    model = str(payload.get("model") or "auto").strip() or "auto"
+    effort = str(payload.get("effort") or "low").strip().lower() or "low"
+    read_only = bool(payload.get("read_only", True))
+    timeout_sec = max(10, min(300, int(payload.get("timeout_sec") or 120)))
+
+    ts_now = datetime.datetime.now().strftime("%H:%M:%S")
+
+    # 1. Zero-token instant slash commands
+    if raw_msg.startswith("/"):
+        parts = raw_msg.split(None, 1)
+        cmd = parts[0].lower()
+        arg = parts[1].strip() if len(parts) > 1 else ""
+
+        if cmd == "/help":
+            out_txt = (
+                "Διαθέσιμες εντολές Terminal (0 LLM tokens):\n"
+                "  /remember <γεγονός>  -> Αποθήκευση στο JARVIS MCP Long-Term Memory\n"
+                "  /recall <αναζήτηση>  -> Αναζήτηση στη μακροπρόθεσμη μνήμη MCP\n"
+                "  /memories            -> Λίστα αποθηκευμένων μνημών MCP\n"
+                "  /forget <id|κείμενο> -> Διαγραφή μνήμης από MCP\n"
+                "  /status              -> Κατάσταση CLIs & JARVIS MCP Memory\n"
+                "  /clear               -> Καθαρισμός ιστορικού terminal\n"
+                "  /help                -> Εμφάνιση αυτής της βοήθειας"
+            )
+            return {"ok": True, "cli": "system", "model": "slash", "output": out_txt, "duration_sec": 0.0, "slash_command": cmd, "recalled_memories": [], "stored_memories": []}
+
+        if cmd == "/clear":
+            _clear_session_turns(session_id)
+            return {"ok": True, "cli": "system", "model": "slash", "output": "Το ιστορικό της συνεδρίας καθαρίστηκε.", "duration_sec": 0.0, "slash_command": cmd, "cleared": True, "recalled_memories": [], "stored_memories": []}
+
+        if cmd == "/status":
+            snap = _collect_status_snapshot()
+            cli_lines = [f"  - {k}: auth={v.get('authenticated')} ver={v.get('version')}" for k, v in snap["clis"].items()]
+            mm = snap["memory_mcp"]
+            out_txt = (
+                f"Antigravity Brain v{APP_VERSION}\n"
+                + "\n".join(cli_lines)
+                + f"\n  - jarvis_memory MCP: ok={mm.get('ok')} configured={mm.get('configured')} memories={mm.get('memory_count')} url={mm.get('url')}"
+            )
+            return {"ok": True, "cli": "system", "model": "slash", "output": out_txt, "duration_sec": round(time.time() - started, 2), "slash_command": cmd, "recalled_memories": [], "stored_memories": []}
+
+        if cmd == "/remember":
+            if not arg:
+                return {"ok": False, "cli": "mcp", "model": "slash", "output": "", "error": "Χρήση: /remember <γεγονός προς αποθήκευση>", "slash_command": cmd}
+            res = mcp_mem.store(arg, project=project, category="general", subject="web_terminal")
+            if not res.get("ok"):
+                return {"ok": False, "cli": "mcp", "model": "slash", "output": "", "error": res.get("error") or "Αποτυχία MCP store", "slash_command": cmd}
+            out_txt = f"🧠 Αποθηκεύτηκε στη μνήμη MCP ({project}): {arg}"
+            _append_session_turns(session_id, [
+                {"role": "user", "content": raw_msg, "ts": ts_now, "cli": "mcp"},
+                {"role": "assistant", "content": out_txt, "ts": ts_now, "cli": "mcp"},
+            ])
+            return {"ok": True, "cli": "mcp", "model": "memory_store", "output": out_txt, "duration_sec": round(time.time() - started, 2), "slash_command": cmd, "recalled_memories": [], "stored_memories": [arg]}
+
+        if cmd == "/recall":
+            if not arg:
+                return {"ok": False, "cli": "mcp", "model": "slash", "output": "", "error": "Χρήση: /recall <λέξεις αναζήτησης>", "slash_command": cmd}
+            res = mcp_mem.recall(arg, project="all", limit=8)
+            if not res.get("ok"):
+                return {"ok": False, "cli": "mcp", "model": "slash", "output": "", "error": res.get("error") or "Αποτυχία MCP recall", "slash_command": cmd}
+            mems = res.get("memories") or []
+            if not mems:
+                out_txt = f"🔍 Δεν βρέθηκαν μνήμες για: '{arg}'."
+            else:
+                lines = [f"🔍 Βρέθηκαν {len(mems)} μνήμες για '{arg}':"]
+                for m in mems:
+                    if isinstance(m, dict):
+                        lines.append(f"  #{m.get('id', '?')} [{m.get('project', 'global')}/{m.get('category', 'general')}] {m.get('fact', '')}")
+                    else:
+                        lines.append(f"  - {m}")
+                out_txt = "\n".join(lines)
+            return {"ok": True, "cli": "mcp", "model": "memory_recall", "output": out_txt, "duration_sec": round(time.time() - started, 2), "slash_command": cmd, "recalled_memories": mems, "stored_memories": []}
+
+        if cmd == "/memories":
+            res = mcp_mem.list_memories(project=arg or "all", limit=25)
+            if not res.get("ok"):
+                return {"ok": False, "cli": "mcp", "model": "slash", "output": "", "error": res.get("error") or "Αποτυχία MCP list", "slash_command": cmd}
+            mems = res.get("memories") or []
+            projs = res.get("projects") or []
+            proj_summary = ", ".join(f"{p.get('project')}:{p.get('count')}" for p in projs if isinstance(p, dict))
+            lines = [f"🧠 Μακροπρόθεσμη Μνήμη MCP ({len(mems)} εγγραφές | {proj_summary or 'none'}):"]
+            for m in mems:
+                lines.append(f"  #{m.get('id', '?')} [{m.get('project', 'global')}/{m.get('category', 'general')}] {m.get('fact', '')}")
+            if not mems:
+                lines.append("  (Καμία αποθηκευμένη μνήμη ακόμη)")
+            return {"ok": True, "cli": "mcp", "model": "memory_list", "output": "\n".join(lines), "duration_sec": round(time.time() - started, 2), "slash_command": cmd, "recalled_memories": mems, "stored_memories": []}
+
+        if cmd == "/forget":
+            if not arg:
+                return {"ok": False, "cli": "mcp", "model": "slash", "output": "", "error": "Χρήση: /forget <ID ή κείμενο>", "slash_command": cmd}
+            res = mcp_mem.forget(arg)
+            if not res.get("ok"):
+                return {"ok": False, "cli": "mcp", "model": "slash", "output": "", "error": res.get("error") or "Αποτυχία MCP forget", "slash_command": cmd}
+            return {"ok": True, "cli": "mcp", "model": "memory_forget", "output": f"🗑️ {res.get('message')}", "duration_sec": round(time.time() - started, 2), "slash_command": cmd, "recalled_memories": [], "stored_memories": []}
+
+    # 2. Normal CLI Chat Turn (with optional MCP Memory Recall + Multi-Turn Context)
+    recalled: List[Any] = []
+    if use_memory and mcp_mem.is_configured():
+        rec = mcp_mem.recall(raw_msg, project="all", limit=4, timeout_sec=3.0)
+        if rec.get("ok"):
+            recalled = rec.get("memories") or []
+
+    history_turns = _get_session_turns(session_id)
+    full_prompt = _build_terminal_prompt(
+        user_message=raw_msg,
+        recalled_memories=recalled,
+        history_turns=history_turns,
+        use_memory=use_memory,
+        project=project,
+    )
+
+    res = cli_mgr.run_cli_headless(
+        cli_name=cli_name,
+        prompt=full_prompt,
+        model=model,
+        effort=effort,
+        read_only=read_only,
+        timeout_sec=timeout_sec,
+        json_output=False,
+        session_id=session_id,
+    )
+
+    out_text = str(res.get("output") or "")
+    stored_facts: List[str] = []
+    if use_memory and out_text:
+        matches = _REMEMBER_MARKER_RE.findall(out_text)
+        if matches:
+            for fact_cand in matches:
+                clean_fact = fact_cand.strip()
+                if clean_fact and mcp_mem.is_configured():
+                    s_res = mcp_mem.store(clean_fact, project=project, category="general", subject="cli_terminal")
+                    if s_res.get("ok"):
+                        stored_facts.append(clean_fact)
+            out_text = _REMEMBER_MARKER_RE.sub("", out_text).strip()
+
+    tok_est = max(1, (len(full_prompt) + len(out_text)) // 4) if res.get("ok") else 0
+    if res.get("ok"):
+        _record_usage("cli", len(full_prompt) // 4, len(out_text) // 4)
+        _append_session_turns(session_id, [
+            {"role": "user", "content": raw_msg, "ts": ts_now, "cli": cli_name},
+            {
+                "role": "assistant",
+                "content": out_text,
+                "ts": datetime.datetime.now().strftime("%H:%M:%S"),
+                "cli": cli_name,
+                "model": res.get("model", model),
+                "recalled_count": len(recalled),
+                "stored_memories": stored_facts,
+            },
+        ])
+    _record_request("terminal_chat", cli_name, res.get("model", model), tok_est, res.get("duration_sec", 0), raw_msg[:100])
+
+    return {
+        "ok": bool(res.get("ok")),
+        "cli": cli_name,
+        "model": res.get("model", model),
+        "returncode": res.get("returncode", 0),
+        "duration_sec": res.get("duration_sec", round(time.time() - started, 2)),
+        "output": out_text,
+        "stderr": res.get("stderr", ""),
+        "error": res.get("error", ""),
+        "recalled_memories": recalled,
+        "stored_memories": stored_facts,
+        "slash_command": None,
+    }
+
+
+@app.get("/api/terminal/session/{session_id}")
+async def get_terminal_session(session_id: str):
+    turns = _get_session_turns(session_id)
+    return {"ok": True, "session_id": session_id, "turns": turns}
+
+
+@app.delete("/api/terminal/session/{session_id}")
+async def delete_terminal_session(session_id: str):
+    _clear_session_turns(session_id)
+    return {"ok": True, "session_id": session_id, "cleared": True}
+
+
+@app.post("/api/terminal/abort")
+async def post_terminal_abort(request: Request):
+    data = await request.json()
+    sid = str(data.get("session_id") or "").strip()
+    stopped = cli_mgr.abort_session(sid)
+    return {"ok": True, "session_id": sid, "aborted": stopped}
+
+
+@app.post("/api/terminal/chat")
+async def post_terminal_chat(request: Request):
+    data = await request.json()
+    loop = asyncio.get_running_loop()
+    return await loop.run_in_executor(None, _execute_terminal_turn, data if isinstance(data, dict) else {})
+
+
+@app.post("/api/terminal/chat/stream")
+async def post_terminal_chat_stream(request: Request):
+    data = await request.json()
+    payload = data if isinstance(data, dict) else {}
+
+    async def event_gen():
+        cli_hint = str(payload.get("cli") or "auto")
+        yield f"event: start\ndata: {json.dumps({'cli': cli_hint, 'ts': time.time()})}\n\n"
+        loop = asyncio.get_running_loop()
+        task = loop.run_in_executor(None, _execute_terminal_turn, payload)
+        while not task.done():
+            done, _ = await asyncio.wait({task}, timeout=3.0)
+            if not done:
+                yield f"event: ping\ndata: {json.dumps({'ts': time.time()})}\n\n"
+        try:
+            res = await task
+        except Exception as exc:
+            res = {"ok": False, "cli": cli_hint, "output": "", "error": str(exc)}
+        yield f"event: result\ndata: {json.dumps(res, ensure_ascii=False)}\n\n"
+
+    return StreamingResponse(
+        event_gen(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
 
 
 if __name__ == "__main__":

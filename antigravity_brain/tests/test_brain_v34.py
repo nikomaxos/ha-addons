@@ -225,7 +225,7 @@ def test_server_endpoints_budget_and_no_voice_or_secrets(monkeypatch, tmp_path):
 
     r_health = client.get("/health")
     assert r_health.status_code == 200
-    assert r_health.json()["version"] == "3.4.3"
+    assert r_health.json()["version"] == server.APP_VERSION
     assert r_health.json()["role"] == "cli_host_and_ai_gateway"
 
     r_status = client.get("/api/status")

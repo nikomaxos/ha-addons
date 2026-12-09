@@ -1,6 +1,6 @@
 name: "Antigravity Brain"
 description: "Multi-CLI Host (Codex, Claude, Gemini) & Low-Token AI Gateway for Home Assistant and JARVIS"
-version: "3.4.3"
+version: "3.5.0"
 slug: "antigravity_brain"
 init: true
 arch:
@@ -39,6 +39,11 @@ options:
   daily_token_budget: 250000
   auto_refresh_models_on_boot: true
 
+  # Shared Long-Term Memory MCP Server (JARVIS Hub)
+  memory_mcp_url: "http://local-jarvis-hub:8098/mcp"
+  memory_mcp_token: ""
+  memory_project: "kopanos-home"
+
   # Optional Read-Only MariaDB Access (leave empty if unused)
   mariadb_host: ""
   mariadb_user: ""
@@ -61,6 +66,10 @@ schema:
 
   daily_token_budget: int(1000,10000000)
   auto_refresh_models_on_boot: bool?
+
+  memory_mcp_url: str?
+  memory_mcp_token: password?
+  memory_project: str?
 
   mariadb_host: str?
   mariadb_user: str?

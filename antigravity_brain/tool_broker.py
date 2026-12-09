@@ -168,6 +168,55 @@ if [ -z "$1" ]; then
 fi
 python3 -c "import sys, os, datetime, requests; ent=sys.argv[1]; h=int(sys.argv[2]) if len(sys.argv)>2 else 24; past=(datetime.datetime.now(datetime.timezone.utc)-datetime.timedelta(hours=h)).isoformat(); token=os.environ.get('SUPERVISOR_TOKEN',''); r=requests.get(f'http://supervisor/core/api/history/period/{past}?filter_entity_id={ent}', headers={'Authorization': f'Bearer {token}'}); print(r.text[:3000])" "$@"
 """,
+        "/usr/local/bin/jarvis-memory": """#!/usr/bin/env python3
+import json
+import os
+import sys
+import requests
+
+def main():
+    if len(sys.argv) < 2:
+        print("Usage: jarvis-memory <recall|store|list|forget> [args...]")
+        sys.exit(1)
+    url = (os.environ.get("JARVIS_MCP_URL") or "").strip()
+    tok = (os.environ.get("JARVIS_MCP_TOKEN") or "").strip()
+    if not url or not tok:
+        print(json.dumps({"ok": False, "error": "JARVIS_MCP_URL or JARVIS_MCP_TOKEN not set"}))
+        sys.exit(1)
+    cmd = sys.argv[1].lower()
+    if cmd == "recall":
+        args = {"query": " ".join(sys.argv[2:]).strip(), "project": os.environ.get("JARVIS_MEMORY_PROJECT", "kopanos-home"), "limit": 8}
+        tool = "memory_recall"
+    elif cmd == "store":
+        if len(sys.argv) < 3:
+            print("Usage: jarvis-memory store <fact> [category] [project]")
+            sys.exit(1)
+        args = {
+            "fact": sys.argv[2],
+            "category": sys.argv[3] if len(sys.argv) > 3 else "general",
+            "project": sys.argv[4] if len(sys.argv) > 4 else os.environ.get("JARVIS_MEMORY_PROJECT", "kopanos-home"),
+        }
+        tool = "memory_store"
+    elif cmd == "list":
+        args = {"project": sys.argv[2] if len(sys.argv) > 2 else "all", "limit": 30}
+        tool = "memory_list"
+    elif cmd == "forget":
+        args = {"target": " ".join(sys.argv[2:]).strip()}
+        tool = "memory_forget"
+    else:
+        print(f"Unknown subcommand: {cmd}")
+        sys.exit(1)
+    r = requests.post(
+        url,
+        headers={"Authorization": f"Bearer {tok}", "Content-Type": "application/json", "Accept": "application/json, text/event-stream"},
+        json={"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}},
+        timeout=5,
+    )
+    print(r.text[:4000])
+
+if __name__ == "__main__":
+    main()
+""",
     }
     for path, script in helpers.items():
         try:

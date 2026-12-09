@@ -1,4 +1,4 @@
-"""Ingress Web Dashboard HTML Generator for Antigravity Brain v3.4.0 (Pure CLI Host & AI Gateway)."""
+"""Ingress Web Dashboard HTML Generator for Antigravity Brain v3.5.0 (CLI Host, Web Terminal & AI Gateway)."""
 
 
 def get_dashboard_html() -> str:
@@ -7,7 +7,7 @@ def get_dashboard_html() -> str:
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Antigravity Brain v3.4.1 · CLI Host &amp; AI Gateway</title>
+  <title>Antigravity Brain v3.5.0 · CLI Host, Web Terminal &amp; AI Gateway</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -72,6 +72,29 @@ def get_dashboard_html() -> str:
     .req-item:last-child { border-bottom: none; }
     .toast { position: fixed; bottom: 20px; right: 20px; background: var(--success); color: white; padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; opacity: 0; transition: opacity 0.25s ease; pointer-events: none; z-index: 200; }
     .toast.show { opacity: 1; }
+
+    /* Interactive CLI Terminal Window */
+    .term-card { background: #070b14; border: 1px solid #2b3a55; border-radius: 14px; overflow: hidden; margin-bottom: 20px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45); }
+    .term-chrome { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 14px; background: #0f172a; border-bottom: 1px solid #1e293b; }
+    .term-dots { display: flex; align-items: center; gap: 7px; }
+    .term-dot { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+    .term-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: #0c1322; border-bottom: 1px solid #1e293b; }
+    .term-select { padding: 5px 9px; background: #080d1a; border: 1px solid #28354d; color: #e2e8f0; border-radius: 7px; font-size: 12px; font-family: monospace; }
+    .term-output { min-height: 360px; max-height: 620px; overflow-y: auto; resize: vertical; padding: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; line-height: 1.55; color: #e2e8f0; background: #050911; }
+    .term-entry { margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px dashed rgba(148, 163, 184, 0.16); }
+    .term-entry:last-child { border-bottom: none; margin-bottom: 0; }
+    .term-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; font-size: 11px; color: #94a3b8; margin-bottom: 4px; }
+    .term-prompt { color: #38bdf8; font-weight: 700; }
+    .term-role-assistant { color: #34d399; font-weight: 700; }
+    .term-role-error { color: #f87171; font-weight: 700; }
+    .term-body { white-space: pre-wrap; word-break: break-word; font-family: inherit; margin-top: 3px; }
+    .term-mem-pill { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px; background: rgba(139, 92, 246, 0.18); color: #c4b5fd; border: 1px solid rgba(139, 92, 246, 0.35); margin-top: 5px; margin-right: 5px; }
+    .term-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 14px; background: #0a101d; border-top: 1px solid #1e293b; }
+    .term-chip { background: rgba(59, 130, 246, 0.12); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.3); border-radius: 999px; padding: 3px 10px; font-size: 11px; font-family: monospace; cursor: pointer; }
+    .term-chip:hover { background: rgba(59, 130, 246, 0.25); }
+    .term-input-row { display: flex; gap: 10px; align-items: flex-end; padding: 12px 14px; background: #0f172a; border-top: 1px solid #1e293b; }
+    .term-textarea { flex: 1; min-height: 44px; max-height: 140px; resize: vertical; padding: 10px 12px; background: #060a13; border: 1px solid #2b3a55; color: #f8fafc; border-radius: 8px; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 13px; line-height: 1.45; }
+    .term-textarea:focus { outline: none; border-color: var(--primary); }
   </style>
 </head>
 <body>
@@ -80,8 +103,8 @@ def get_dashboard_html() -> str:
       <div class="logo-area">
         <span class="logo-icon">🧠</span>
         <div>
-          <h1>Antigravity Brain <span style="font-size: 13px; color: var(--text-muted); font-weight: 500;">v3.4.1</span></h1>
-          <p style="font-size: 12px; color: var(--text-muted);">Multi-CLI Host (Codex · Claude · Gemini) &amp; Low-Token AI Gateway για Home Assistant &amp; JARVIS</p>
+          <h1>Antigravity Brain <span style="font-size: 13px; color: var(--text-muted); font-weight: 500;">v3.5.0</span></h1>
+          <p style="font-size: 12px; color: var(--text-muted);">Multi-CLI Host (Codex · Claude · Gemini), Interactive Web Terminal &amp; Shared MCP Long-Term Memory</p>
         </div>
       </div>
       <div class="toolbar">
@@ -218,6 +241,76 @@ def get_dashboard_html() -> str:
       </div>
     </div>
 
+    <!-- INTERACTIVE CLI CHAT TERMINAL -->
+    <div class="section-title">
+      <span>💻 Interactive CLI Chat Terminal (Codex · Claude · Gemini + MCP Memory)</span>
+      <span style="font-size: 12px; font-weight: normal; color: var(--text-muted);">Enter = Αποστολή · Shift+Enter = Νέα γραμμή · ↑/↓ = Ιστορικό · Ctrl+L = Καθαρισμός</span>
+    </div>
+
+    <div class="term-card">
+      <div class="term-chrome">
+        <div class="term-dots">
+          <span class="term-dot" style="background:#ef4444;"></span>
+          <span class="term-dot" style="background:#f59e0b;"></span>
+          <span class="term-dot" style="background:#10b981;"></span>
+          <span style="margin-left:8px;font-family:monospace;font-size:12px;color:#cbd5e1;font-weight:700;">nick@antigravity-brain:~/cli-terminal</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="term-mcp-badge" class="badge badge-warning">🧠 MCP Memory: Έλεγχος...</span>
+          <span id="term-running-timer" style="display:none;font-family:monospace;font-size:12px;color:#fbbf24;">⏳ 0.0s</span>
+        </div>
+      </div>
+
+      <div class="term-toolbar">
+        <label style="font-size:11px;color:#94a3b8;">CLI:</label>
+        <select id="term-cli" class="term-select" onchange="populateTermModels()">
+          <option value="gemini" selected>gemini</option>
+          <option value="codex">codex</option>
+          <option value="claude">claude</option>
+          <option value="auto">auto</option>
+        </select>
+
+        <label style="font-size:11px;color:#94a3b8;">Model:</label>
+        <select id="term-model" class="term-select"></select>
+
+        <label style="font-size:11px;color:#94a3b8;">Effort:</label>
+        <select id="term-effort" class="term-select">
+          <option value="low" selected>low</option>
+          <option value="medium">medium</option>
+          <option value="high">high</option>
+          <option value="xhigh">xhigh</option>
+        </select>
+
+        <button id="term-mode-btn" class="btn btn-outline btn-sm" onclick="toggleTermMode()" title="Εναλλαγή Read-Only / Full">🔒 Read-Only</button>
+
+        <label style="display:inline-flex;align-items:center;gap:5px;font-size:12px;color:#cbd5e1;cursor:pointer;margin-left:4px;">
+          <input id="term-use-memory" type="checkbox" checked> 🧠 MCP Memory
+        </label>
+
+        <div style="margin-left:auto;display:flex;gap:6px;flex-wrap:wrap;">
+          <button class="btn btn-outline btn-sm" onclick="sendQuickCommand('/memories')">🧠 Memories</button>
+          <button class="btn btn-outline btn-sm" onclick="clearTerminalSession()">🧹 Clear</button>
+          <button id="term-stop-btn" class="btn btn-danger-outline btn-sm" onclick="abortTerminalTurn()" disabled>⏹ Stop</button>
+        </div>
+      </div>
+
+      <div id="term-output" class="term-output"></div>
+
+      <div class="term-chips">
+        <button class="term-chip" onclick="sendQuickCommand('/help')">/help</button>
+        <button class="term-chip" onclick="sendQuickCommand('/memories')">/memories</button>
+        <button class="term-chip" onclick="prefillTerminal('/remember ')">/remember ...</button>
+        <button class="term-chip" onclick="prefillTerminal('/recall ')">/recall ...</button>
+        <button class="term-chip" onclick="sendQuickCommand('/status')">/status</button>
+        <button class="term-chip" onclick="clearTerminalSession()">/clear</button>
+      </div>
+
+      <div class="term-input-row">
+        <textarea id="term-input" class="term-textarea" rows="2" placeholder="Γράψτε εντολή ή μήνυμα προς το επιλεγμένο CLI (π.χ. /memories, /remember ..., ή ερώτηση)..."></textarea>
+        <button id="term-send-btn" class="btn btn-primary" onclick="sendTerminalMessage()">▶ Αποστολή</button>
+      </div>
+    </div>
+
     <!-- GATEWAY ROUTING & TOKEN BUDGET -->
     <div class="section-title">
       <span>🧭 Δρομολόγηση Gateway &amp; Κατάλογος Μοντέλων</span>
@@ -295,8 +388,35 @@ def get_dashboard_html() -> str:
         <div style="margin-top: 12px; font-size: 12px; color: var(--text-muted);">
           <strong>Ενεργά Endpoints:</strong><br>
           <code>POST /v1/chat/completions</code> · <code>POST /api/v1/cli/run</code><br>
-          <code>POST /api/v1/optimize/decide</code> · <code>POST /api/v1/optimize/review</code>
+          <code>POST /api/terminal/chat/stream</code> · <code>POST /api/v1/optimize/decide</code>
         </div>
+      </div>
+    </div>
+
+    <!-- SHARED LONG-TERM MEMORY MCP CARD -->
+    <div class="section-title">
+      <span>🧠 Κοινή Μακροπρόθεσμη Μνήμη (JARVIS MCP Server)</span>
+      <span id="mem-card-status" style="font-size: 12px; font-weight: normal; color: var(--text-muted);">Συγχρονίζει Brain CLIs + JARVIS Hub</span>
+    </div>
+    <div class="card">
+      <div style="display: grid; grid-template-columns: 2fr 1.5fr 1fr; gap: 10px;">
+        <div>
+          <label style="font-size: 12px; color: var(--text-muted);">JARVIS MCP URL:</label>
+          <input id="mem-url" type="text" class="input-field" placeholder="http://local-jarvis-hub:8098/mcp">
+        </div>
+        <div>
+          <label style="font-size: 12px; color: var(--text-muted);">MCP Bearer Token (προαιρετικό αν ήδη ορίστηκε):</label>
+          <input id="mem-token" type="password" class="input-field" placeholder="Επικόλληση νέου token για αλλαγή">
+        </div>
+        <div>
+          <label style="font-size: 12px; color: var(--text-muted);">Project Namespace:</label>
+          <input id="mem-project" type="text" class="input-field" placeholder="kopanos-home">
+        </div>
+      </div>
+      <div style="display: flex; gap: 10px; flex-wrap: wrap; margin-top: 8px;">
+        <button class="btn btn-outline btn-sm" onclick="testMemoryMcp()">🔍 Δοκιμή MCP</button>
+        <button class="btn btn-purple btn-sm" onclick="saveMemorySettings()">💾 Αποθήκευση &amp; Sync CLIs</button>
+        <span id="mem-save-msg" style="font-size: 12px; color: var(--success); align-self: center; display: none;">✅ Συγχρονίστηκε!</span>
       </div>
     </div>
 
@@ -318,6 +438,18 @@ def get_dashboard_html() -> str:
     let currentCodexCode = "";
     let currentAuthUrls = { codex: "", gemini: "", claude: "" };
     let timers = { codex: 0, gemini: 0, claude: 0 };
+    let termReadOnly = true;
+    let termBusy = false;
+    let termElapsedTimer = null;
+    let termStartedAt = 0;
+    let termHistory = [];
+    let termHistoryIdx = -1;
+    let termSessionId = localStorage.getItem("agy_brain_term_session_id");
+    if (!termSessionId) {
+      termSessionId = "term-" + Math.random().toString(36).slice(2, 10);
+      localStorage.setItem("agy_brain_term_session_id", termSessionId);
+    }
+    let memSettingsLoaded = false;
 
     const PROVIDERS = [
       { id: "gemini_api", name: "Google Gemini API" },
@@ -477,6 +609,16 @@ def get_dashboard_html() -> str:
           bBadge.textContent = `${pct}%`;
           bBadge.className = `badge ${pct >= 90 ? "badge-error" : (pct >= 70 ? "badge-warning" : "badge-success")}`;
         }
+        if (data.memory_mcp) {
+          renderMemoryMcpBadge(data.memory_mcp);
+          if (!memSettingsLoaded) {
+            const urlEl = document.getElementById("mem-url");
+            const projEl = document.getElementById("mem-project");
+            if (urlEl && data.memory_mcp.url) urlEl.value = data.memory_mcp.url;
+            if (projEl && data.memory_mcp.project) projEl.value = data.memory_mcp.project;
+            memSettingsLoaded = true;
+          }
+        }
         const recEl = document.getElementById("recent-list");
         if (data.recent_requests && data.recent_requests.length) {
           recEl.innerHTML = data.recent_requests.map(r => `
@@ -632,8 +774,336 @@ def get_dashboard_html() -> str:
       });
     }, 1000);
 
+    // --- Interactive Terminal & MCP Memory Helpers (Strict XSS-safe textContent) ---
+    function renderMemoryMcpBadge(mm) {
+      const badge = document.getElementById("term-mcp-badge");
+      const statusTxt = document.getElementById("mem-card-status");
+      if (!badge) return;
+      if (!mm || !mm.configured) {
+        badge.className = "badge badge-warning";
+        badge.textContent = "🧠 MCP Memory: Μη ρυθμισμένο";
+        if (statusTxt) statusTxt.textContent = "Εισάγετε MCP Bearer Token για σύνδεση με JARVIS Hub";
+      } else if (mm.ok) {
+        badge.className = "badge badge-success";
+        badge.textContent = `🧠 MCP Memory: Online (${mm.memory_count || 0})`;
+        if (statusTxt) statusTxt.textContent = `Συνδεδεμένο (${mm.memory_count || 0} μνήμες) · ${mm.url || ""}`;
+      } else {
+        badge.className = "badge badge-error";
+        badge.textContent = "🧠 MCP Memory: Offline";
+        if (statusTxt) statusTxt.textContent = mm.error || "Αδυναμία σύνδεσης";
+      }
+    }
+
+    function populateTermModels() {
+      const cli = document.getElementById("term-cli").value;
+      const sel = document.getElementById("term-model");
+      const mapProv = { gemini: "gemini_cli", codex: "codex_cli", claude: "claude_cli" };
+      const provKey = mapProv[cli];
+      const list = (provKey && modelsCatalog.providers && modelsCatalog.providers[provKey]) || [];
+      sel.innerHTML = `<option value="auto">auto (Προεπιλογή)</option>` +
+        list.map(m => `<option value="${m.id}">${m.name || m.id}</option>`).join("");
+    }
+
+    function toggleTermMode() {
+      termReadOnly = !termReadOnly;
+      const btn = document.getElementById("term-mode-btn");
+      btn.textContent = termReadOnly ? "🔒 Read-Only" : "🛠️ Full";
+      btn.className = termReadOnly ? "btn btn-outline btn-sm" : "btn btn-warning btn-sm";
+    }
+
+    function appendTerminalEntry(role, label, text, metaExtra = "", recalledCount = 0, storedFacts = []) {
+      const box = document.getElementById("term-output");
+      if (!box) return;
+      const entry = document.createElement("div");
+      entry.className = "term-entry";
+
+      const meta = document.createElement("div");
+      meta.className = "term-meta";
+
+      const left = document.createElement("span");
+      left.className = role === "user" ? "term-prompt" : (role === "error" ? "term-role-error" : "term-role-assistant");
+      left.textContent = label;
+      meta.appendChild(left);
+
+      const rightWrap = document.createElement("span");
+      rightWrap.style.display = "inline-flex";
+      rightWrap.style.gap = "8px";
+      rightWrap.style.alignItems = "center";
+
+      if (metaExtra) {
+        const right = document.createElement("span");
+        right.textContent = metaExtra;
+        rightWrap.appendChild(right);
+      }
+
+      if (role !== "user" && text) {
+        const cpBtn = document.createElement("button");
+        cpBtn.className = "btn btn-outline btn-sm";
+        cpBtn.style.padding = "2px 7px";
+        cpBtn.style.fontSize = "11px";
+        cpBtn.textContent = "📋";
+        cpBtn.onclick = () => copyText(text, "Απάντηση");
+        rightWrap.appendChild(cpBtn);
+      }
+      meta.appendChild(rightWrap);
+      entry.appendChild(meta);
+
+      const body = document.createElement("div");
+      body.className = "term-body";
+      body.textContent = text || "";
+      entry.appendChild(body);
+
+      if (recalledCount > 0 || (storedFacts && storedFacts.length > 0)) {
+        const pills = document.createElement("div");
+        if (recalledCount > 0) {
+          const p1 = document.createElement("span");
+          p1.className = "term-mem-pill";
+          p1.textContent = `🔍 ${recalledCount} μνήμες ανακλήθηκαν`;
+          pills.appendChild(p1);
+        }
+        if (storedFacts && storedFacts.length > 0) {
+          const p2 = document.createElement("span");
+          p2.className = "term-mem-pill";
+          p2.textContent = `🧠 +${storedFacts.length} μνήμη αποθηκεύτηκε`;
+          pills.appendChild(p2);
+        }
+        entry.appendChild(pills);
+      }
+
+      box.appendChild(entry);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function setTerminalBusy(busy) {
+      termBusy = busy;
+      const sendBtn = document.getElementById("term-send-btn");
+      const stopBtn = document.getElementById("term-stop-btn");
+      const timerEl = document.getElementById("term-running-timer");
+      if (sendBtn) sendBtn.disabled = busy;
+      if (stopBtn) stopBtn.disabled = !busy;
+      if (termElapsedTimer) {
+        clearInterval(termElapsedTimer);
+        termElapsedTimer = null;
+      }
+      if (busy) {
+        termStartedAt = Date.now();
+        if (timerEl) {
+          timerEl.style.display = "inline";
+          timerEl.textContent = "⏳ 0.0s";
+        }
+        termElapsedTimer = setInterval(() => {
+          if (timerEl) timerEl.textContent = `⏳ ${((Date.now() - termStartedAt) / 1000).toFixed(1)}s`;
+        }, 250);
+      } else if (timerEl) {
+        timerEl.style.display = "none";
+      }
+    }
+
+    function prefillTerminal(txt) {
+      const inp = document.getElementById("term-input");
+      if (!inp) return;
+      inp.value = txt;
+      inp.focus();
+    }
+
+    function sendQuickCommand(cmd) {
+      const inp = document.getElementById("term-input");
+      if (!inp) return;
+      inp.value = cmd;
+      sendTerminalMessage();
+    }
+
+    async function loadTerminalSession() {
+      const box = document.getElementById("term-output");
+      if (!box) return;
+      box.innerHTML = "";
+      appendTerminalEntry("assistant", "system@antigravity-brain", "Καλώς ήρθατε στο Interactive CLI Terminal (v3.5.0). Πληκτρολογήστε /help για εντολές μνήμης ή συνομιλήστε με Gemini, Codex ή Claude CLI.");
+      try {
+        const res = await fetch(`api/terminal/session/${encodeURIComponent(termSessionId)}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        (data.turns || []).forEach(t => {
+          if (t.role === "user") {
+            appendTerminalEntry("user", `nick@antigravity[${t.cli || "cli"}]:~$`, t.content || "", t.ts || "");
+          } else {
+            appendTerminalEntry(
+              "assistant",
+              `${t.cli || "cli"} (${t.model || "default"})`,
+              t.content || "",
+              t.ts || "",
+              t.recalled_count || 0,
+              t.stored_memories || []
+            );
+          }
+        });
+      } catch (e) { console.error(e); }
+    }
+
+    async function clearTerminalSession() {
+      await fetch(`api/terminal/session/${encodeURIComponent(termSessionId)}`, { method: "DELETE" });
+      await loadTerminalSession();
+      showToast("Το terminal καθαρίστηκε");
+    }
+
+    async function abortTerminalTurn() {
+      await fetch("api/terminal/abort", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ session_id: termSessionId })
+      });
+      showToast("Στάλθηκε σήμα διακοπής στο CLI");
+    }
+
+    async function sendTerminalMessage() {
+      if (termBusy) return;
+      const inp = document.getElementById("term-input");
+      const msg = (inp ? inp.value : "").trim();
+      if (!msg) return;
+
+      if (msg === "/clear") {
+        inp.value = "";
+        await clearTerminalSession();
+        return;
+      }
+
+      const cli = document.getElementById("term-cli").value;
+      const model = document.getElementById("term-model").value;
+      const effort = document.getElementById("term-effort").value;
+      const useMem = document.getElementById("term-use-memory").checked;
+
+      termHistory.push(msg);
+      if (termHistory.length > 50) termHistory.shift();
+      termHistoryIdx = termHistory.length;
+      inp.value = "";
+
+      appendTerminalEntry("user", `nick@antigravity[${cli}]:~$`, msg, new Date().toLocaleTimeString());
+      setTerminalBusy(true);
+
+      const payload = {
+        session_id: termSessionId,
+        cli,
+        model,
+        effort,
+        read_only: termReadOnly,
+        use_memory: useMem,
+        message: msg
+      };
+
+      try {
+        const res = await fetch("api/terminal/chat/stream", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        let finalData = null;
+        const ctype = (res.headers.get("content-type") || "").toLowerCase();
+        if (ctype.includes("text/event-stream") && res.body) {
+          const reader = res.body.getReader();
+          const dec = new TextDecoder();
+          let buf = "";
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buf += dec.decode(value, { stream: true });
+            const frames = buf.split("\n\n");
+            buf = frames.pop() || "";
+            for (const frame of frames) {
+              const lines = frame.split("\n");
+              let evName = "message";
+              let evData = "";
+              for (const ln of lines) {
+                if (ln.startsWith("event:")) evName = ln.slice(6).trim();
+                if (ln.startsWith("data:")) evData += ln.slice(5).trim();
+              }
+              if (evName === "result" && evData) {
+                try { finalData = JSON.parse(evData); } catch (e) {}
+              }
+            }
+          }
+        } else {
+          finalData = await res.json();
+        }
+
+        if (!finalData) {
+          appendTerminalEntry("error", "terminal@error", "Κενή ή ημιτελής απάντηση από το stream.");
+        } else if (!finalData.ok) {
+          appendTerminalEntry("error", `${finalData.cli || cli} (error)`, finalData.error || finalData.stderr || "Αποτυχία εκτέλεσης CLI", `${finalData.duration_sec || 0}s`);
+        } else {
+          const rCount = (finalData.recalled_memories || []).length;
+          const sList = finalData.stored_memories || [];
+          appendTerminalEntry("assistant", `${finalData.cli || cli} (${finalData.model || model})`, finalData.output || "", `${finalData.duration_sec || 0}s`, rCount, sList);
+        }
+        fetchStatus();
+      } catch (err) {
+        appendTerminalEntry("error", "terminal@network", String(err));
+      } finally {
+        setTerminalBusy(false);
+        if (inp) inp.focus();
+      }
+    }
+
+    async function testMemoryMcp() {
+      const res = await fetch("api/memory/status");
+      const data = await res.json();
+      renderMemoryMcpBadge(data);
+      showToast(data.ok ? `MCP OK (${data.memory_count || 0} μνήμες)` : `MCP Σφάλμα: ${data.error || "offline"}`);
+    }
+
+    async function saveMemorySettings() {
+      const payload = {
+        memory_mcp_url: document.getElementById("mem-url").value.trim(),
+        memory_project: document.getElementById("mem-project").value.trim() || "kopanos-home"
+      };
+      const tokEl = document.getElementById("mem-token");
+      if (tokEl && tokEl.value.trim()) payload.memory_mcp_token = tokEl.value.trim();
+
+      const res = await fetch("api/settings/memory", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (tokEl) tokEl.value = "";
+      if (data.memory_mcp) renderMemoryMcpBadge(data.memory_mcp);
+      const msg = document.getElementById("mem-save-msg");
+      if (msg) {
+        msg.style.display = "inline";
+        setTimeout(() => { msg.style.display = "none"; }, 3500);
+      }
+      showToast("MCP Memory ρυθμίστηκε & συγχρονίστηκαν τα CLIs!");
+    }
+
+    const termInpEl = document.getElementById("term-input");
+    if (termInpEl) {
+      termInpEl.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+          e.preventDefault();
+          sendTerminalMessage();
+        } else if (e.key === "ArrowUp" && !e.shiftKey && termInpEl.selectionStart === 0) {
+          if (termHistory.length && termHistoryIdx > 0) {
+            e.preventDefault();
+            termHistoryIdx--;
+            termInpEl.value = termHistory[termHistoryIdx];
+          }
+        } else if (e.key === "ArrowDown" && !e.shiftKey) {
+          if (termHistoryIdx < termHistory.length - 1) {
+            e.preventDefault();
+            termHistoryIdx++;
+            termInpEl.value = termHistory[termHistoryIdx];
+          } else if (termHistoryIdx === termHistory.length - 1) {
+            termHistoryIdx = termHistory.length;
+            termInpEl.value = "";
+          }
+        } else if (e.ctrlKey && e.key.toLowerCase() === "l") {
+          e.preventDefault();
+          clearTerminalSession();
+        }
+      });
+    }
+
     initProviderSelects();
-    fetchModels().then(fetchStatus);
+    fetchModels().then(() => { populateTermModels(); return fetchStatus(); });
+    loadTerminalSession();
     setInterval(fetchStatus, 4000);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) fetchStatus(); });
   </script>
