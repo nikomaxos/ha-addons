@@ -170,7 +170,7 @@ def test_ladders_within_contract_limits():
     assert T.LADDERS[RAMP_MULT][0] == 1.0 and T.LADDERS[RAMP_MULT][-1] == 3.0
     assert T.LADDERS[STEP_INTERVAL][0] == 30.0 and T.LADDERS[STEP_INTERVAL][-1] == 60.0
     assert 20.0 not in T.LADDERS[STEP_INTERVAL] and 25.0 not in T.LADDERS[STEP_INTERVAL]
-    assert T.LADDERS[QUIET3][0] == 5.5 and T.LADDERS[QUIET3][-1] == 7.2
+    assert T.LADDERS[QUIET3][0] == -3.5 and T.LADDERS[QUIET3][-1] == 6.0
     assert T.LADDERS[PUMP_DUTY][0] == 105.0 and T.LADDERS[PUMP_DUTY][-1] == 150.0
     # snap doesn't unnecessarily alter valid values between rungs
     assert T._neighbor(MAX_HZ, 21.4, 1) == 22.0

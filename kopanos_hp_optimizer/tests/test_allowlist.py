@@ -61,7 +61,7 @@ def test_forbidden_entities_rejected_and_never_posted(eid):
     (MAX_HZ, 30, 24.0), (MAX_HZ, 10, 19.0), (MAX_HZ, 21.4, 21.0), (MAX_HZ, 21.6, 22.0),
     (RAMP_MULT, 2.1, 2.0), (RAMP_MULT, 2.2, 2.25), (RAMP_MULT, 9, 3.0), (RAMP_MULT, -1, 1.0),
     (STEP_INTERVAL, 47, 45.0), (STEP_INTERVAL, 5, 30.0), (STEP_INTERVAL, 600, 60.0),
-    (QUIET3, 7.9, 7.2), (QUIET3, 6.04, 6.0), (QUIET3, 5.0, 5.5), (QUIET3, 6.4, 6.4),
+    (QUIET3, 7.9, 7.2), (QUIET3, -2.04, -2.0), (QUIET3, -6.0, -5.0), (QUIET3, 0.0, 0.0),
     (PUMP_DUTY, 160, 150.0), (PUMP_DUTY, 90, 95.0), (PUMP_DUTY, 112.4, 112.0), (PUMP_DUTY, 112, 112.0),
 ])
 def test_number_clamp_and_snap(eid, val, exp):

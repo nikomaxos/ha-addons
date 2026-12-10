@@ -21,7 +21,7 @@ from test_scheduler import HELPER_STATES, make
 
 
 def test_const_v031_room_swap_and_control_mode_readonly():
-    assert VERSION == "0.3.1"
+    assert VERSION == "0.3.2"
     assert E["room"] == "sensor.hp_room_temp_average"
     assert E["room_alt"] == "sensor.hp_room_temp_precision"
     assert E["control_mode"] == CONTROL_MODE

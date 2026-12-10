@@ -2,6 +2,7 @@
 planning, pause / resume / rollback. All helper writes go through HAClient.set_helper()."""
 from __future__ import annotations
 
+import json
 import logging
 import random
 import threading
@@ -11,7 +12,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import tuner as T
 from .const import (AB_TODAY, ALLOWLIST, AUTOTUNE_ENABLED, E, HEARTBEAT, MANUAL_CONTROL_MODES, MAX_HZ,
-                    PUMP_DUTY, RAMP_MULT, THERMAL_BATTERY_STATUS, TUNABLE_PARAMS, TZ, ULH_ENABLED, ULH_PHASE,
+                    PUMP_DUTY, QUIET3, RAMP_MULT, THERMAL_BATTERY_STATUS, TUNABLE_PARAMS, TZ, ULH_ENABLED, ULH_PHASE,
                     WATCHDOG_AUTOMATION, WATCHDOG_REASON, ZONES, zone_for)
 from .experiment import day_exclusions, fit_effect, valid_pair_days, weekly_off_weekday
 from .ha_client import WriteRejected
@@ -157,7 +158,39 @@ class Optimizer:
         except Exception:  # noqa: BLE001
             return False
 
+    def _migrate_quiet3_v032(self) -> None:
+        if self.store.get("migrated_quiet3_v032"):
+            return
+        legacy_q3 = (5.5, 6.0, 6.4, 6.8, 7.2)
+        st = self.store.get("tuner_state")
+        if isinstance(st, dict):
+            changed_st = False
+            for zs in (st.get("zones") or {}).values():
+                if not isinstance(zs, dict):
+                    continue
+                inc = zs.get("incumbent")
+                if isinstance(inc, dict) and inc.get(QUIET3) in legacy_q3:
+                    inc[QUIET3] = -2.0
+                    changed_st = True
+                tr = zs.get("trial")
+                if isinstance(tr, dict) and tr.get("param") == QUIET3 and tr.get("val") not in T.LADDERS[QUIET3]:
+                    zs["trial"] = None
+                    changed_st = True
+            if changed_st:
+                self.store.put("tuner_state", st)
+        live_q3 = self._read(QUIET3)
+        if live_q3 is not None and -5.0 <= live_q3 <= 0.0:
+            with self.store._lock:
+                rows = self.store.db.execute("SELECT * FROM plans").fetchall()
+            for r in rows:
+                applied = json.loads(r["applied_json"] or "null")
+                if isinstance(applied, dict) and applied.get(QUIET3) in legacy_q3:
+                    applied[QUIET3] = float(live_q3)
+                    self.store.save_plan(r["plan_date"], r["assignment"], r["pair_id"], r["arm"], r["zone"], applied)
+        self.store.put("migrated_quiet3_v032", True)
+
     def tuner_state(self, seed: Optional[Dict[str, float]] = None) -> Dict[str, Any]:
+        self._migrate_quiet3_v032()
         st = self.store.get("tuner_state")
         if seed is None:
             live_ramp = self._read(RAMP_MULT)
@@ -415,6 +448,7 @@ class Optimizer:
             if self.store.has_cycle(cdate) and not force:
                 self.store.put("last_closed", cdate)
                 return None
+            self._migrate_quiet3_v032()
             max_hz = self._read(MAX_HZ) or 22.0
             em = {"person": self.opts.person_entity} if self.opts.person_entity else None
             kpi = compute_kpis(self._history(start, end), start, end, max_hz=max_hz, entity_map=em)

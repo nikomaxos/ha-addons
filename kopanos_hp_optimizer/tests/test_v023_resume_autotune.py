@@ -20,7 +20,7 @@ HELPER_STATES = {
     MAX_HZ: "22.0",
     RAMP_MULT: "2.0",
     STEP_INTERVAL: "30.0",
-    QUIET3: "6.0",
+    QUIET3: "-2.0",
     PUMP_DUTY: "112.0",
     AUTOTUNE_ENABLED: "on",
     HEARTBEAT: "2026-11-15 10:00:00",
@@ -60,7 +60,7 @@ def test_tuned_incumbent_defaults_vs_safe_defaults():
         assert zs["incumbent"][MAX_HZ] == 22.0
         assert zs["incumbent"][RAMP_MULT] == 2.0
         assert zs["incumbent"][STEP_INTERVAL] == 30.0
-        assert zs["incumbent"][QUIET3] == 6.0
+        assert zs["incumbent"][QUIET3] == -2.0
 
     # Seed ladder value
     st_seeded = T.new_state(seed={RAMP_MULT: 2.5, PUMP_DUTY: 105.0})
@@ -165,3 +165,26 @@ def test_mqtt_resume_button_discovery_and_command(tmp_path):
     assert p["command_topic"] == "kopanos_hp_optimizer/cmd/resume"
     assert p["payload_press"] == "PRESS"
     assert p["availability_topic"] == "kopanos_hp_optimizer/availability"
+
+
+def test_autotune_cycle_preserves_quiet3_minus2_and_migrates_v031_plan(tmp_path, real_history):
+    for legacy_val in (6.0, 6.4):
+        sub_dir = tmp_path / f"v_{legacy_val}"
+        sub_dir.mkdir(parents=True, exist_ok=True)
+        opt, sess, clock = make_opt(sub_dir, mode="autotune", history=real_history, now=datetime(2026, 12, 10, 10, 31, tzinfo=TZ))
+        # Simulate legacy v0.3.1 DB state where incumbent and today's active plan recorded a legacy QUIET3 ladder value, while HA live helper is -2.0
+        st = T.new_state()
+        for zs in st["zones"].values():
+            zs["incumbent"][QUIET3] = legacy_val
+        opt.store.put("tuner_state", st)
+        opt.store.save_plan("2026-12-10", "ON", None, "incumbent", "7–12", {ULH_ENABLED: True, AB_TODAY: "ON", QUIET3: legacy_val})
+
+        res = opt.close_cycle()
+        assert res["cycle_date"] == "2026-12-10"
+        assert opt.paused is False
+        assert float(sess.states[QUIET3]) == -2.0
+        next_plan = opt.store.plan("2026-12-11")
+        assert next_plan is not None
+        if next_plan.get("applied") and QUIET3 in next_plan["applied"]:
+            assert float(next_plan["applied"][QUIET3]) in T.LADDERS[QUIET3]
+            assert float(next_plan["applied"][QUIET3]) == float(sess.states[QUIET3])

@@ -13,7 +13,7 @@ from optimizer.scheduler import Optimizer, Runner, due_jobs, forecast_temp, last
 from optimizer.storage import Store
 
 HELPER_STATES = {ULH_ENABLED: "off", ULH_PHASE: "off", MAX_HZ: "22.0", RAMP_MULT: "2.0", STEP_INTERVAL: "30.0",
-                 QUIET3: "6.0", PUMP_DUTY: "150.0", AUTOTUNE_ENABLED: "off", HEARTBEAT: "2026-11-10 09:00:00", AB_TODAY: "NA",
+                 QUIET3: "-2.0", PUMP_DUTY: "150.0", AUTOTUNE_ENABLED: "off", HEARTBEAT: "2026-11-10 09:00:00", AB_TODAY: "NA",
                  E["freq"]: "20", E["heat_power"]: "800", E["t_out"]: "10"}
 
 

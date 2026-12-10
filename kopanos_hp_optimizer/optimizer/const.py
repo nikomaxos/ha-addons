@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Europe/Athens")
 ADDON_SLUG = "kopanos_hp_optimizer"
-VERSION = "0.3.1"
+VERSION = "0.3.2"
 DB_PATH = "/data/optimizer.db"
 OPTIONS_PATH = "/data/options.json"
 INGRESS_PORT = 8010
@@ -67,7 +67,7 @@ _ALLOW = {
     MAX_HZ: HelperSpec(MAX_HZ, "number", default=22.0, minimum=19.0, maximum=24.0, step=1.0),
     RAMP_MULT: HelperSpec(RAMP_MULT, "number", default=2.0, minimum=1.0, maximum=3.0, step=0.25),
     STEP_INTERVAL: HelperSpec(STEP_INTERVAL, "number", default=30.0, minimum=30.0, maximum=60.0, step=5.0),
-    QUIET3: HelperSpec(QUIET3, "number", default=6.0, minimum=5.5, maximum=7.2, step=0.1),
+    QUIET3: HelperSpec(QUIET3, "number", default=-2.0, minimum=-5.0, maximum=7.2, step=0.1),
     PUMP_DUTY: HelperSpec(PUMP_DUTY, "number", default=150.0, minimum=95.0, maximum=150.0, step=1.0),
     AUTOTUNE_ENABLED: HelperSpec(AUTOTUNE_ENABLED, "bool", default=False, off_only=True),
     HEARTBEAT: HelperSpec(HEARTBEAT, "datetime"),
@@ -85,8 +85,8 @@ assert len(ALLOWLIST) == 15, "contract defines 15 writable helpers (10 HP + 5 ZN
 TUNABLE_PARAMS = (RAMP_MULT, MAX_HZ, STEP_INTERVAL, QUIET3, PUMP_DUTY)
 ZNX_TUNABLE_PARAMS = (SOLAR_MIN_TEMP, SOLAR_HYST, BOILER_TARGET, BOILER_HP_SHIFT, BOILER_HP_DUR)
 ALL_AI_TUNABLE = (*TUNABLE_PARAMS, *ZNX_TUNABLE_PARAMS)
-SAFE_DEFAULTS = MappingProxyType({MAX_HZ: 22.0, RAMP_MULT: 2.0, STEP_INTERVAL: 30.0, QUIET3: 6.0, PUMP_DUTY: 150.0})
-TUNED_INCUMBENT_DEFAULTS = MappingProxyType({MAX_HZ: 22.0, RAMP_MULT: 2.0, STEP_INTERVAL: 30.0, QUIET3: 6.0, PUMP_DUTY: 112.0})
+SAFE_DEFAULTS = MappingProxyType({MAX_HZ: 22.0, RAMP_MULT: 2.0, STEP_INTERVAL: 30.0, QUIET3: -2.0, PUMP_DUTY: 150.0})
+TUNED_INCUMBENT_DEFAULTS = MappingProxyType({MAX_HZ: 22.0, RAMP_MULT: 2.0, STEP_INTERVAL: 30.0, QUIET3: -2.0, PUMP_DUTY: 112.0})
 
 MODES = ("observe", "campaign", "ab_test", "autotune")
 
