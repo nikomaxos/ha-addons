@@ -9,6 +9,7 @@ import time
 from typing import Any, Callable, Dict, Mapping, Optional, Tuple
 
 from .const import ALL_AI_TUNABLE, E, SOLAR_MIN_TEMP, WATCHDOG_REASON, ZNX_TUNABLE_PARAMS, zone_for
+from .ha_client import WriteRejected, validate_helper_value
 from .packet_builder import build_decision_packet, build_review_scorecard, _sf, _ss, _eeprom_budget
 
 log = logging.getLogger(__name__)
@@ -266,8 +267,13 @@ class EventEngine:
             except (TypeError, ValueError):
                 veto_notes.append(f"non-numeric:{eid}")
                 continue
-            if self.opt.apply(eid, num_val, f"AI: {reason[:80]}"):
-                applied[eid] = num_val
+            try:
+                _, _, _, norm_val = validate_helper_value(eid, num_val)
+            except WriteRejected:
+                veto_notes.append(f"invalid:{eid}")
+                continue
+            if self.opt.apply(eid, norm_val, f"AI: {reason[:80]}", sync_plan=True):
+                applied[eid] = norm_val
 
         vetoed = bool(veto_notes) and not applied
         return applied, vetoed, ",".join(veto_notes)

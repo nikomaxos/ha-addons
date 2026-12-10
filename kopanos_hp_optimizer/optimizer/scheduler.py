@@ -223,7 +223,7 @@ class Optimizer:
             return None
 
     # -- writes -----------------------------------------------------------------
-    def apply(self, eid: str, value: Any, reason: str, restore: bool = False) -> bool:
+    def apply(self, eid: str, value: Any, reason: str, restore: bool = False, sync_plan: bool = False) -> bool:
         old = None if eid == HEARTBEAT else self._read(eid)
         try:
             norm = self.ha.set_helper(eid, value, mode=self.mode, paused=self.paused, restore=restore)
@@ -242,7 +242,39 @@ class Optimizer:
                 txt = f"{eid.split('.', 1)[1]} {old} → {norm} ({reason})"
                 self.store.put("last_action", {"text": txt, "ts": self.now().isoformat()})
                 self._pub("last_action", txt[:255], {"timestamp": self.now().isoformat(), "reason": reason})
+            if sync_plan:
+                self._sync_active_plan_applied(eid, norm)
         return True
+
+    def _sync_active_plan_applied(self, eid: str, norm: Any) -> None:
+        """Keep the open cycle's plan['applied'] aligned with optimizer-owned AI writes
+        so close_cycle() does not flag them as external user edits."""
+        with self.lock:
+            end = last_cycle_end(self.now(), self.opts.report_hour)
+            cdate = end.date().isoformat()
+            # Cover both normal cycle hours and the 0-20s race window after report_hour
+            # before Runner.tick() closes `cdate`.
+            if self.store.get("last_closed") != cdate and self.store.plan(cdate) is not None:
+                target_date = cdate
+            else:
+                target_date = (end + timedelta(days=1)).date().isoformat()
+            plan = self.store.plan(target_date)
+            if not plan or not isinstance(plan.get("applied"), dict):
+                return
+            if eid not in plan["applied"]:
+                return
+            if same_value(plan["applied"][eid], norm):
+                return
+            updated = dict(plan["applied"])
+            updated[eid] = norm
+            self.store.save_plan(
+                plan["plan_date"],
+                plan["assignment"],
+                plan.get("pair_id"),
+                plan.get("arm"),
+                plan.get("zone"),
+                updated,
+            )
 
     # -- jobs -------------------------------------------------------------------
     def heartbeat(self) -> None:
@@ -291,12 +323,18 @@ class Optimizer:
     # -- pause / resume / rollback ----------------------------------------------------
     def pause(self, reason: str, notify: bool = True) -> None:
         with self.lock:
+            already_same = self.paused and (self.store.get("pause_reason", "") == reason)
             self.store.put("paused", True)
             self.store.put("pause_reason", reason)
             self._event("pause", reason)
             self._pub("last_action", f"Παύση: {reason}"[:255], {"timestamp": self.now().isoformat()})
-        if notify:
-            self.notifier.notify("pause", "⏸️ HP Optimizer σε παύση", f"Αιτία: {reason}. Καμία αλλαγή helper μέχρι συνέχιση.")
+        if notify and not already_same:
+            self.notifier.notify(
+                "pause",
+                "⏸️ HP Optimizer — Σε Παύση",
+                f"Αιτία: {reason}. Ελέγξτε τις ρυθμίσεις και πατήστε «Συνέχιση Optimizer» στο /heat-pump/optimizer.",
+                data={"url": "/heat-pump/optimizer", "clickAction": "/heat-pump/optimizer"},
+            )
 
     def resume(self) -> None:
         with self.lock:

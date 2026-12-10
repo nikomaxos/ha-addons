@@ -1,13 +1,14 @@
 """Unit tests for v0.3.0 Event-Driven HP + ZNX Engine, Packet Builder, Brain Client & Safety Veto."""
 from __future__ import annotations
 
+from datetime import datetime
 import json
 from unittest.mock import MagicMock
 
 import pytest
 
 from optimizer.brain_client import BrainClient
-from optimizer.const import BOILER_TARGET, E, MAX_HZ, RAMP_MULT, SOLAR_MIN_TEMP, WATCHDOG_REASON
+from optimizer.const import AB_TODAY, BOILER_TARGET, E, MAX_HZ, RAMP_MULT, SOLAR_MIN_TEMP, TZ, ULH_ENABLED, WATCHDOG_REASON
 from optimizer.event_engine import EventEngine
 from optimizer.ha_client import HAClient, WriteRejected
 from optimizer.packet_builder import build_decision_packet, build_review_scorecard
@@ -163,3 +164,84 @@ def test_event_engine_decision_and_review_flow(tmp_path):
     assert rev["verdict"] == "keep" and rev["score"] == 91
     assert len(opt.store.recent_tactic_reviews(5)) == 1
     assert opt.store.ai_calls_today() == 2
+
+
+def test_ai_helper_writes_sync_active_plan_and_avoid_false_pause(tmp_path, real_history):
+    opt, sess, clock = make(
+        tmp_path,
+        "autotune",
+        real_history,
+        now=datetime(2026, 11, 10, 9, 34, tzinfo=TZ),
+    )
+    opt.store.put("last_closed", "2026-11-09")
+    opt.store.save_plan(
+        "2026-11-10",
+        "ON",
+        None,
+        "trial",
+        "7–12",
+        {MAX_HZ: 22.0, RAMP_MULT: 2.5, ULH_ENABLED: True, AB_TODAY: "ON"},
+    )
+    sess.states[ULH_ENABLED] = "on"
+    sess.states[AB_TODAY] = "ON"
+    sess.states[MAX_HZ] = "22.0"
+    sess.states[RAMP_MULT] = "2.5"
+
+    eng = EventEngine(opt, MagicMock(), token="tok")
+    sts = _sample_states()
+    applied, vetoed, reason = eng.apply_ai_changes(
+        {MAX_HZ: 24.0, RAMP_MULT: 2.88},
+        sts,
+        "comfort recovery",
+    )
+    assert not vetoed and reason == ""
+    assert applied == {MAX_HZ: 24.0, RAMP_MULT: 3.0}
+    plan = opt.store.plan("2026-11-10")
+    assert plan["applied"][MAX_HZ] == 24.0
+    assert plan["applied"][RAMP_MULT] == 3.0
+
+    # Sync mock HA states after apply() (FakeSession keeps mocked read state unless updated)
+    sess.states[MAX_HZ] = "24.0"
+    sess.states[RAMP_MULT] = "3.0"
+
+    clock.t = datetime(2026, 11, 10, 10, 30, 11, tzinfo=TZ)
+    res = opt.close_cycle(force=True, notify=False)
+    assert res is not None
+    assert opt.paused is False
+    assert "external_change" not in res["exclusions"]
+
+
+def test_ai_write_in_pre_close_race_window_syncs_unclosed_plan(tmp_path, real_history):
+    opt, sess, _ = make(
+        tmp_path,
+        "autotune",
+        real_history,
+        now=datetime(2026, 11, 10, 10, 30, 5, tzinfo=TZ),
+    )
+    opt.store.put("last_closed", "2026-11-09")
+    opt.store.save_plan(
+        "2026-11-10",
+        "ON",
+        None,
+        "trial",
+        "7–12",
+        {MAX_HZ: 22.0, ULH_ENABLED: True, AB_TODAY: "ON"},
+    )
+    eng = EventEngine(opt, MagicMock(), token="tok")
+    applied, _, _ = eng.apply_ai_changes({MAX_HZ: 23.0}, _sample_states(), "race window")
+    assert applied == {MAX_HZ: 23.0}
+    assert opt.store.plan("2026-11-10")["applied"][MAX_HZ] == 23.0
+
+
+def test_pause_notification_includes_deeplink_and_is_idempotent(tmp_path):
+    opt, sess, _ = make(tmp_path, "autotune")
+    opt.pause("test reason", notify=True)
+    opt.pause("test reason", notify=True)
+    mobile_posts = [(u, j) for u, j in sess.posts if u.endswith("/notify/mobile_app_phone")]
+    assert len(mobile_posts) == 1
+    payload = mobile_posts[0][1]
+    assert payload.get("data") == {
+        "url": "/heat-pump/optimizer",
+        "clickAction": "/heat-pump/optimizer",
+    }
+    assert "/heat-pump/optimizer" in payload.get("message", "")

@@ -174,7 +174,8 @@ class Notifier:
         return True, []
 
     def notify(self, kind: str, title: str, message: str, tts: Optional[str] = None,
-               now: Optional[datetime] = None, defer_tts: bool = False) -> List[str]:
+               now: Optional[datetime] = None, defer_tts: bool = False,
+               data: Optional[dict] = None) -> List[str]:
         """Send to all channels. defer_tts=True (main morning report only) keeps the spoken summary
         pending until the remote conditions hold (TTL 24h, replaced by newer reports)."""
         now = now or datetime.now(TZ)
@@ -186,7 +187,10 @@ class Notifier:
             self.event_cb("notify_error", f"persistent_notification: {type(e).__name__}")
         for t in self.targets:
             try:
-                self.ha.notify(t, title, message)
+                if data:
+                    self.ha.notify(t, title, message, data=data)
+                else:
+                    self.ha.notify(t, title, message)
                 ok.append(t)
             except Exception as e:  # noqa: BLE001
                 self.event_cb("notify_error", f"{t}: {type(e).__name__}")
