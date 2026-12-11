@@ -8,7 +8,15 @@ import threading
 import time
 from typing import Any, Callable, Dict, Mapping, Optional, Tuple
 
-from .const import ALL_AI_TUNABLE, E, SOLAR_MIN_TEMP, WATCHDOG_REASON, ZNX_TUNABLE_PARAMS, zone_for
+from .const import (
+    ALL_AI_TUNABLE,
+    COLD_FLOOR_LOCKED_PARAMS,
+    E,
+    SOLAR_MIN_TEMP,
+    WATCHDOG_REASON,
+    ZNX_TUNABLE_PARAMS,
+    zone_for,
+)
 from .ha_client import WriteRejected, validate_helper_value
 from .packet_builder import build_decision_packet, build_review_scorecard, _sf, _ss, _eeprom_budget
 
@@ -61,6 +69,9 @@ class EventEngine:
 
         self._last_high_ts: float = -1e9
         self._last_med_ts: float = -1e9
+        self._last_ev_ts: Dict[str, float] = {}
+        self._comfort_drop_latched: bool = False
+        self._in_flight: bool = False
         self._last_zone: Optional[str] = None
         self._applied_since_review: int = 0
         self._last_review_ts: float = self.time_fn()
@@ -196,10 +207,19 @@ class EventEngine:
                 self._last_zone = new_z
 
         if eid in (E["room"], E["room_alt"]):
+            if eid == E["room_alt"] and _sf(st_map, E["room"], 2) is not None:
+                return None
             room = _sf(st_map, eid, 2)
             tgt = _sf(st_map, E["target"], 2)
-            if room is not None and tgt is not None and room < tgt - 0.6:
-                return ("hp_comfort_drop", "med")
+            if room is not None and tgt is not None:
+                if room >= tgt:
+                    self._comfort_drop_latched = False
+                    return None
+                floor = round(tgt - 0.3, 2)
+                if room <= floor and not self._comfort_drop_latched:
+                    self._comfort_drop_latched = True
+                    return ("hp_comfort_drop", "med")
+            return None
 
         if eid in (E["znx_source"], E["znx_threeway"]):
             return ("znx_source_shift", "med")
@@ -215,19 +235,26 @@ class EventEngine:
 
         return None
 
-    def _cooldown_ok(self, sev: str) -> bool:
+    def _cooldown_ok(self, sev: str, ev_type: Optional[str] = None) -> bool:
         now = self.time_fn()
         if sev == "high":
             return (now - self._last_high_ts) >= 300.0
         med_cd = max(5, int(getattr(self.opt.opts, "ai_decide_cooldown_min", 20))) * 60.0
-        return (now - self._last_med_ts) >= med_cd
+        if (now - self._last_med_ts) < med_cd:
+            return False
+        if ev_type and ev_type != "hp_zone_shift":
+            if (now - self._last_ev_ts.get(ev_type, -1e9)) < 900.0:
+                return False
+        return True
 
-    def _mark_called(self, sev: str) -> None:
+    def _mark_called(self, sev: str, ev_type: Optional[str] = None) -> None:
         now = self.time_fn()
         if sev == "high":
             self._last_high_ts = now
         else:
             self._last_med_ts = now
+        if ev_type:
+            self._last_ev_ts[ev_type] = now
 
     # ---------------------------------------------------------------- hard safety veto
     def apply_ai_changes(
@@ -252,6 +279,9 @@ class EventEngine:
             return {}, True, f"eeprom budget veto ({ee}/{cap})"
 
         leg_active = _ss(states, E["znx_legionella_active"], 8) == "on"
+        t_out = _sf(states, E["t_out"], 1)
+        if t_out is None:
+            t_out = _sf(states, E["t_eff"], 1)
         applied: Dict[str, Any] = {}
         veto_notes = []
 
@@ -259,9 +289,20 @@ class EventEngine:
             if eid not in ALL_AI_TUNABLE:
                 veto_notes.append(f"non-tunable:{eid}")
                 continue
+            if t_out is not None and t_out <= 4.0 and eid in COLD_FLOOR_LOCKED_PARAMS:
+                veto_notes.append(f"cold_floor_lock:{eid}")
+                continue
             if leg_active and eid in ZNX_TUNABLE_PARAMS:
                 veto_notes.append(f"legionella_lock:{eid}")
                 continue
+            if hasattr(self.opt.store, "ai_param_write_stats"):
+                writes_today, age_sec = self.opt.store.ai_param_write_stats(eid)
+                if writes_today >= 2:
+                    veto_notes.append(f"param_daily_cap:{eid}")
+                    continue
+                if age_sec is not None and age_sec < 21600.0:
+                    veto_notes.append(f"param_cooldown_6h:{eid}")
+                    continue
             try:
                 num_val = float(val)
             except (TypeError, ValueError):
@@ -286,7 +327,7 @@ class EventEngine:
                 return None
             ev_type, sev = res
             zone_shifted = ev_type == "hp_zone_shift"
-            if not self._cooldown_ok(sev):
+            if not self._cooldown_ok(sev, ev_type):
                 return None
             out = self._run_decision(ev_type=ev_type, sev=sev, mcp_ctx="")
             if zone_shifted and self._applied_since_review > 0:
@@ -300,7 +341,7 @@ class EventEngine:
             if sev not in ("high", "med", "low"):
                 sev = "med"
             mcp_ctx = str(signal_data.get("mcp_summary") or "")[:350]
-            if not self._cooldown_ok(sev):
+            if not self._cooldown_ok(sev, ev_type):
                 return None
             # Refresh snapshot via HA REST if WS map is cold
             if not self.states:
@@ -317,12 +358,16 @@ class EventEngine:
             log.info("Manual/Pure-Curve control mode active; skipping AI decision %s", ev_type)
             return None
 
+        if self._in_flight:
+            log.info("AI decision already in-flight; skipping %s", ev_type)
+            return None
+
         max_calls = int(getattr(self.opt.opts, "ai_max_calls_per_day", 24))
-        if self.opt.store.ai_calls_today() >= max_calls:
+        if max_calls > 0 and self.opt.store.ai_calls_today() >= max_calls:
             log.info("AI daily call cap reached (%d); skipping %s", max_calls, ev_type)
             return None
 
-        self._mark_called(sev)
+        self._mark_called(sev, ev_type)
         packet = build_decision_packet(
             ev_type=ev_type,
             sev=sev,
@@ -332,7 +377,11 @@ class EventEngine:
             store=self.opt.store,
             mcp_ctx=mcp_ctx,
         )
-        res = self.brain.decide(packet)
+        self._in_flight = True
+        try:
+            res = self.brain.decide(packet)
+        finally:
+            self._in_flight = False
         action = str(res.get("action") or "noop")
         changes = res.get("changes") if isinstance(res.get("changes"), dict) else {}
         reason = str(res.get("reason") or "")
@@ -398,7 +447,7 @@ class EventEngine:
                 return {"verdict": "keep", "skipped": True}
 
             max_calls = int(getattr(self.opt.opts, "ai_max_calls_per_day", 24))
-            if not force and self.opt.store.ai_calls_today() >= max_calls:
+            if not force and max_calls > 0 and self.opt.store.ai_calls_today() >= max_calls:
                 return {"verdict": "keep", "skipped": True, "reason": "daily_cap"}
 
             if not self.states:

@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 
 TZ = ZoneInfo("Europe/Athens")
 ADDON_SLUG = "kopanos_hp_optimizer"
-VERSION = "0.3.3"
+VERSION = "0.3.4"
 DB_PATH = "/data/optimizer.db"
 OPTIONS_PATH = "/data/options.json"
 INGRESS_PORT = 8010
@@ -83,6 +83,7 @@ ALLOWLIST: Mapping[str, HelperSpec] = MappingProxyType(_ALLOW)
 assert len(ALLOWLIST) == 15, "contract defines 15 writable helpers (10 HP + 5 ZNX)"
 
 TUNABLE_PARAMS = (RAMP_MULT, MAX_HZ, STEP_INTERVAL, QUIET3, PUMP_DUTY)
+COLD_FLOOR_LOCKED_PARAMS = frozenset({MAX_HZ, RAMP_MULT, PUMP_DUTY})
 ZNX_TUNABLE_PARAMS = (SOLAR_MIN_TEMP, SOLAR_HYST, BOILER_TARGET, BOILER_HP_SHIFT, BOILER_HP_DUR)
 ALL_AI_TUNABLE = (*TUNABLE_PARAMS, *ZNX_TUNABLE_PARAMS)
 SAFE_DEFAULTS = MappingProxyType({MAX_HZ: 22.0, RAMP_MULT: 2.0, STEP_INTERVAL: 30.0, QUIET3: -2.0, PUMP_DUTY: 150.0})
@@ -140,6 +141,12 @@ E = MappingProxyType({
     "znx_legionella_active": "input_boolean.znx_legionella_cycle_active",
     "solar_auto": "input_boolean.solar_smart_auto_enabled",
     "boiler_auto": "input_boolean.boiler_smart_auto_enabled",
+    # ΛΟΓΟΣ Phusis read-only physics telemetry
+    "logos_calorimetric_w": "sensor.logos_phusis_calorimetric_power_w",
+    "logos_parity_alarm": "binary_sensor.logos_phusis_parity_alarm",
+    "logos_diagnosis": "sensor.logos_phusis_diagnosis_el",
+    "logos_op_mode": "sensor.logos_phusis_operating_mode",
+    "logos_trained_days": "sensor.logos_phusis_trained_days",
 })
 
 # ---------------------------------------------------------------- zones

@@ -50,6 +50,27 @@ def _eeprom_budget(states: Mapping[str, dict]) -> float:
     return 16.0
 
 
+def _logos_context(states: Mapping[str, dict]) -> Optional[Dict[str, Any]]:
+    """Build read-only ΛΟΓΟΣ Phusis context if any phusis telemetry entity is present."""
+    cal_w = _sf(states, E["logos_calorimetric_w"], 0)
+    alarm_raw = _ss(states, E["logos_parity_alarm"], 8)
+    diag = _ss(states, E["logos_diagnosis"], 64)
+    mode_s = _ss(states, E["logos_op_mode"], 32)
+    days = _sf(states, E["logos_trained_days"], 1)
+    if cal_w is None and not alarm_raw and not diag and not mode_s and days is None:
+        return None
+    freq = _sf(states, E["freq"], 1) or 0.0
+    defrost_on = _ss(states, E["defrost"], 8) == "on"
+    return {
+        "cal_w": cal_w,
+        "alarm": alarm_raw == "on",
+        "diag": diag,
+        "mode": mode_s,
+        "days": days,
+        "masked": defrost_on or freq < 15.0,
+    }
+
+
 def build_decision_packet(
     *,
     ev_type: str,
@@ -123,6 +144,9 @@ def build_decision_packet(
         },
         "hist": hist,
     }
+    logos_ctx = _logos_context(states)
+    if logos_ctx:
+        packet["logos"] = logos_ctx
     if mcp_ctx:
         packet["mcp"] = mcp_ctx[:350]
     return packet
@@ -152,7 +176,7 @@ def build_review_scorecard(
     znx_tot = b_kwh + s_kwh
     solar_share = round((s_kwh / znx_tot) * 100.0, 1) if znx_tot > 0 else None
 
-    return {
+    sc: Dict[str, Any] = {
         "win_h": round(float(window_hours), 1),
         "mode": mode,
         "zone": zone or "?",
@@ -189,3 +213,7 @@ def build_review_scorecard(
             for d in recent_dec
         ],
     }
+    logos_ctx = _logos_context(states)
+    if logos_ctx:
+        sc["logos"] = logos_ctx
+    return sc

@@ -1,6 +1,6 @@
 name: "Antigravity Brain"
 description: "Multi-CLI Host (Codex, Claude, Gemini) & Low-Token AI Gateway for Home Assistant and JARVIS"
-version: "3.5.1"
+version: "3.5.2"
 slug: "antigravity_brain"
 init: true
 arch:

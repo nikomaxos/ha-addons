@@ -154,7 +154,7 @@ def parse_options(raw: Dict[str, Any]) -> Options:
     except (TypeError, ValueError):
         o.ai_review_interval_hours = 6
     try:
-        o.ai_max_calls_per_day = max(1, min(100, int(o.ai_max_calls_per_day)))
+        o.ai_max_calls_per_day = max(0, min(1000, int(o.ai_max_calls_per_day)))
     except (TypeError, ValueError):
         o.ai_max_calls_per_day = 24
     if o.brain_base_url:

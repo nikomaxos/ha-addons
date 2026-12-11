@@ -789,8 +789,12 @@ async def chat_completions(request: Request):
 # --- Minimal-Token HP & ZNX Optimization Endpoints ---
 _OPT_DECIDE_SYS = (
     "HP+DHW optimizer decider. Hierarchy STRICT: 1.SAFETY 2.COMFORT 3.ECONOMY. "
-    "Input JSON: ev(event), hp(compress/temp/flow/eeprom/cfg), znx(solar/boiler/cfg), hist, mcp. "
-    "Rules: Never propose changes when eeprom near limit or legionella active. Only tune allowed helpers "
+    "Input JSON: ev(event), hp(compress/temp/flow/eeprom/cfg), znx(solar/boiler/cfg), hist, optional logos(cal_w/alarm/diag/mode/days/masked) & mcp. "
+    "Physics & Locks: At t_out<=4.0C Panasonic T-CAP floors compressor at 34Hz regardless of hp_ultra_low_max_hz/hp_ramp_multiplier/hp_space_heat_pump_duty — "
+    "NEVER propose changes to those 3 helpers when t_out<=4.0C (prefer noop). "
+    "Quiet Mode (level=3) is manually locked & Boiler is excluded from DHW (Solar-only DHW) — NEVER override Quiet Mode or Boiler DHW. "
+    "logos telemetry is read-only diagnostic context; IGNORE logos.alarm when logos.masked=true (defrost or freq<15Hz). "
+    "Never propose changes when eeprom near limit or legionella active. Only tune allowed helpers "
     "(input_number.hp_ramp_multiplier, input_number.hp_ultra_low_max_hz, input_number.hp_ramp_step_interval_min, "
     "input_number.hp_quiet3_threshold, input_number.hp_space_heat_pump_duty, input_number.solar_min_usable_temp, "
     "input_number.solar_switchover_hysteresis, input_number.boiler_target_temp, input_number.boiler_hp_boost_shift, "
@@ -801,7 +805,9 @@ _OPT_DECIDE_SYS = (
 
 _OPT_REVIEW_SYS = (
     "HP+DHW periodic tactic reviewer. Hierarchy STRICT: 1.SAFETY 2.COMFORT 3.ECONOMY. "
-    "Evaluate window metrics, decisions, COP/kWh_HDD, comfort, EEPROM ratio, solar vs boiler DHW. "
+    "Evaluate window metrics, decisions, COP/kWh_HDD, comfort, EEPROM ratio, solar-only DHW (boiler locked off), Quiet Mode locked manual. "
+    "Physics: At t_out<=4.0C compressor minimum is 34Hz — NEVER propose tuning max_hz/ramp_multiplier/pump_duty in t_out<=4.0C. "
+    "Read-only logos telemetry (ignore alarm if logos.masked=true during defrost or freq<15Hz). "
     "Return STRICT JSON only: "
     "{\"verdict\":\"keep|tune|rollback_last|pause\",\"score\":0,\"changes\":{},\"tactic_notes\":\"<=240 chars Greek\",\"next_review_hours\":6}"
 )

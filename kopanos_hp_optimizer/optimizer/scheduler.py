@@ -11,9 +11,9 @@ from statistics import mean
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from . import tuner as T
-from .const import (AB_TODAY, ALLOWLIST, AUTOTUNE_ENABLED, E, HEARTBEAT, MANUAL_CONTROL_MODES, MAX_HZ,
-                    PUMP_DUTY, QUIET3, RAMP_MULT, THERMAL_BATTERY_STATUS, TUNABLE_PARAMS, TZ, ULH_ENABLED, ULH_PHASE,
-                    WATCHDOG_AUTOMATION, WATCHDOG_REASON, ZONES, zone_for)
+from .const import (AB_TODAY, ALLOWLIST, AUTOTUNE_ENABLED, COLD_FLOOR_LOCKED_PARAMS, E, HEARTBEAT, MANUAL_CONTROL_MODES,
+                    MAX_HZ, PUMP_DUTY, QUIET3, RAMP_MULT, THERMAL_BATTERY_STATUS, TUNABLE_PARAMS, TZ, ULH_ENABLED,
+                    ULH_PHASE, WATCHDOG_AUTOMATION, WATCHDOG_REASON, ZONES, zone_for)
 from .experiment import day_exclusions, fit_effect, valid_pair_days, weekly_off_weekday
 from .ha_client import WriteRejected
 from .kpi import compute_kpis, needed_entities, to_float
@@ -567,7 +567,12 @@ class Optimizer:
         if self.store.get("ab_mode") != "ab_test" or not self.store.get("ab_start"):
             self.store.put("ab_start", key)
         self.store.put("ab_mode", "ab_test")
+        t_fc = forecast_temp(self.ha.daily_forecast(E["weather"]), cycle_start.date(), nd)
+        t_ref = t_fc if t_fc is not None else kpi.get("t_out_mean")
         a, pair = ab_assignment(date.fromisoformat(self.store.get("ab_start")), self.opts.ab_seed, nd)
+        if a == "OFF" and t_ref is not None and t_ref < 5.0:
+            a = "ON"
+            self._event("cold_weather_skip_off", f"A/B OFF skipped at t_ref={t_ref}°C (<5.0°C)")
         ok1 = self.apply(ULH_ENABLED, a == "ON", f"A/B {a}")
         ok2 = self.apply(AB_TODAY, a, f"A/B {a}")
         self.store.save_plan(key, a, pair, None, None, {ULH_ENABLED: a == "ON", AB_TODAY: a})
@@ -580,14 +585,19 @@ class Optimizer:
             self.store.save_plan(key, "NA", None, None, None, None)
             return "Καμία (διακόπτης autotune off)", "αναμονή συγκατάθεσης (input_boolean.hp_optimizer_autotune_enabled)"
 
+        t_fc = forecast_temp(self.ha.daily_forecast(E["weather"]), cycle_start.date(), nd)
+        t_ref = t_fc if t_fc is not None else kpi.get("t_out_mean")
+
         iso = nd.isocalendar()
         pair = f"W{iso[0]}-{iso[1]}"
         off_day = weekly_off_weekday(iso[0], iso[1], self.opts.ab_seed)
         if nd.weekday() == off_day:
-            self.apply(ULH_ENABLED, False, "autotune weekly OFF control day")
-            self.apply(AB_TODAY, "OFF", "autotune weekly OFF control day")
-            self.store.save_plan(key, "OFF", pair, None, None, {ULH_ENABLED: False, AB_TODAY: "OFF"})
-            return "Εβδομαδιαία μέρα ελέγχου OFF", "μέρα OFF (έλεγχος)"
+            if t_ref is None or t_ref >= 5.0:
+                self.apply(ULH_ENABLED, False, "autotune weekly OFF control day")
+                self.apply(AB_TODAY, "OFF", "autotune weekly OFF control day")
+                self.store.save_plan(key, "OFF", pair, None, None, {ULH_ENABLED: False, AB_TODAY: "OFF"})
+                return "Εβδομαδιαία μέρα ελέγχου OFF", "μέρα OFF (έλεγχος)"
+            self._event("cold_weather_skip_off", f"Autotune weekly OFF skipped at t_ref={t_ref}°C (<5.0°C)")
 
         prev = nd - timedelta(days=1)
         prev_plan = self.store.plan(prev.isoformat())
@@ -597,18 +607,36 @@ class Optimizer:
             pair_id = f"W{prev_iso[0]}-{prev_iso[1]}"
         else:
             pair_id = None
-        t_fc = forecast_temp(self.ha.daily_forecast(E["weather"]), cycle_start.date(), nd)
-        zone = zone_for(t_fc if t_fc is not None else kpi.get("t_out_mean")) or "7–12"
+        zone = zone_for(t_ref) or "7–12"
+        cold_floor_locked = (zone == "<3") or (t_ref is not None and t_ref <= 4.0)
         st = self.tuner_state()
         params, arm = T.plan_day(st, zone)
+        if cold_floor_locked:
+            trial = st.get("zones", {}).get(zone, {}).get("trial")
+            if isinstance(trial, dict) and trial.get("param") in COLD_FLOOR_LOCKED_PARAMS:
+                st["zones"][zone]["trial"] = None
+                arm = "incumbent"
+            eff_params: Dict[str, Any] = {}
+            apply_params: Dict[str, Any] = {}
+            for eid, v in params.items():
+                if eid in COLD_FLOOR_LOCKED_PARAMS:
+                    live_v = self._read(eid)
+                    eff_params[eid] = live_v if live_v is not None else v
+                else:
+                    eff_params[eid] = v
+                    apply_params[eid] = v
+            self._event("cold_floor_lock", f"Autotune locked {sorted(COLD_FLOOR_LOCKED_PARAMS)} at zone={zone}, t_ref={t_ref}")
+        else:
+            eff_params = dict(params)
+            apply_params = dict(params)
         self.store.put("tuner_state", st)
-        oks = [self.apply(eid, v, f"autotune {zone} {arm}") for eid, v in params.items()]
+        oks = [self.apply(eid, v, f"autotune {zone} {arm}") for eid, v in apply_params.items()]
         oks.append(self.apply(ULH_ENABLED, True, f"autotune {zone}"))
         oks.append(self.apply(AB_TODAY, "ON", f"autotune {zone}"))
-        applied = {**params, ULH_ENABLED: True, AB_TODAY: "ON"}
+        applied = {**eff_params, ULH_ENABLED: True, AB_TODAY: "ON"}
         self.store.save_plan(key, "ON", pair_id, arm, zone, applied)
         self.store.put("zone_planned", zone)
-        p = ", ".join(f"{k.split('.', 1)[1]}={v}" for k, v in params.items())
+        p = ", ".join(f"{k.split('.', 1)[1]}={v}" for k, v in eff_params.items())
         return (f"Autotune ζώνη {zone} ({arm}): {p}" + ("" if all(oks) else " (κάποια εγγραφή απέτυχε)")), f"ζώνη {zone}, {arm}"
 
     def _reapply_campaign_phase(self, phase: str, key: str) -> Tuple[str, str]:

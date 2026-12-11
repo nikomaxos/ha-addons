@@ -109,7 +109,7 @@ def test_event_engine_safety_vetos_and_legionella(tmp_path):
     auto_dir.mkdir(parents=True, exist_ok=True)
     opt_auto, sess2, _ = make(auto_dir, "autotune")
     eng2 = EventEngine(opt_auto, fake_brain, token="tok")
-    sts_leg = _sample_states(**{E["znx_legionella_active"]: {"state": "on"}})
+    sts_leg = _sample_states(**{E["t_out"]: {"state": "8.0"}, E["znx_legionella_active"]: {"state": "on"}})
     applied2, _, veto2 = eng2.apply_ai_changes(
         {BOILER_TARGET: 50.0, MAX_HZ: 21.0, "switch.znx_boiler_heater": True},
         sts_leg,
@@ -188,7 +188,7 @@ def test_ai_helper_writes_sync_active_plan_and_avoid_false_pause(tmp_path, real_
     sess.states[RAMP_MULT] = "2.5"
 
     eng = EventEngine(opt, MagicMock(), token="tok")
-    sts = _sample_states()
+    sts = _sample_states(**{E["t_out"]: {"state": "8.0"}})
     applied, vetoed, reason = eng.apply_ai_changes(
         {MAX_HZ: 24.0, RAMP_MULT: 2.88},
         sts,
@@ -228,7 +228,7 @@ def test_ai_write_in_pre_close_race_window_syncs_unclosed_plan(tmp_path, real_hi
         {MAX_HZ: 22.0, ULH_ENABLED: True, AB_TODAY: "ON"},
     )
     eng = EventEngine(opt, MagicMock(), token="tok")
-    applied, _, _ = eng.apply_ai_changes({MAX_HZ: 23.0}, _sample_states(), "race window")
+    applied, _, _ = eng.apply_ai_changes({MAX_HZ: 23.0}, _sample_states(**{E["t_out"]: {"state": "8.0"}}), "race window")
     assert applied == {MAX_HZ: 23.0}
     assert opt.store.plan("2026-11-10")["applied"][MAX_HZ] == 23.0
 

@@ -5,7 +5,7 @@ import json
 import sqlite3
 import threading
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from .const import TZ
 
@@ -156,6 +156,30 @@ class Store:
                 "SELECT entity, old FROM changes WHERE ok=1 AND id IN (SELECT MIN(id) FROM changes WHERE ok=1 GROUP BY entity)"
             ).fetchall()
         return {r["entity"]: json.loads(r["old"]) for r in rows}
+
+    def ai_param_write_stats(self, entity: str) -> Tuple[int, Optional[float]]:
+        """Return (successful AI writes today in local TZ, seconds since last AI write) for entity."""
+        today_local = datetime.now(TZ).date()
+        now_utc = datetime.now(timezone.utc)
+        with self._lock:
+            rows = self.db.execute(
+                "SELECT ts FROM changes WHERE entity=? AND ok=1 AND reason LIKE 'AI:%' ORDER BY id DESC LIMIT 20",
+                (entity,),
+            ).fetchall()
+        writes_today = 0
+        age_sec: Optional[float] = None
+        for r in rows:
+            try:
+                dt = datetime.fromisoformat(r["ts"])
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=timezone.utc)
+                if age_sec is None:
+                    age_sec = max(0.0, (now_utc - dt.astimezone(timezone.utc)).total_seconds())
+                if dt.astimezone(TZ).date() == today_local:
+                    writes_today += 1
+            except (TypeError, ValueError):
+                continue
+        return writes_today, age_sec
 
     # events -----------------------------------------------------------------------
     def event(self, kind: str, message: str) -> None:
